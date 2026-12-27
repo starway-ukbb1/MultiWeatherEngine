@@ -157,22 +157,10 @@ public class TyphoonManager : MonoBehaviour
 	public bool rainVisTornado;     // 当前能见度是否由龙卷沙幕主导（HUD 标签用）
 	private float rainWrap;
 
-	// 最近龙卷预警数据（CheckDebrisImpacts 逐帧算，供 WeatherAudio 起播预警曲）：
-	// nearestTornadoEta = 最近"逼近中"龙卷的抵达剩余现实秒（-1 = 无逼近中的龙卷）。
-	public static float nearestTornadoEta = -1f;
-	public static float nearestTornadoDistM = -1f;
-	// 该"逼近中"龙卷的核半径（米，-1 = 无）：音频层用它选常规曲/大尺度备选曲。
-	public static float nearestTornadoCoreM = -1f;
-	// 该龙卷的现实移速（米/现实秒）：音频层用它估算遭遇时长，决定曲子是否提速。
-	public static float nearestTornadoSpeedReal = -1f;
 
 	private void CheckDebrisImpacts()
 	{
 		tornadoObscure = 0f;
-		nearestTornadoEta = -1f;
-		nearestTornadoDistM = -1f;
-		nearestTornadoCoreM = -1f;
-		nearestTornadoSpeedReal = -1f;
 		if (systems.Count == 0)
 		{
 			return;
@@ -199,45 +187,12 @@ public class TyphoonManager : MonoBehaviour
 							s.ToStormFrame(cam.position, out double cs, out double ch);
 							double camAng = cam.position.AngleRadians;
 							double pr = cam.planet.Radius;
-							// 预警曲是"地面龙卷警笛"：玩家高于阈值（默认 12km）不算逼近。
-							bool altOk = ch <= Math.Max(0f, TyphoonConfig.I.tornadoThemeMaxAltM);
 							for (int ti = 0; ti < s.tornadoes.Count; ti++)
 							{
 								WeatherSystem.FxInst fx = s.tornadoes[ti];
 								if (fx.strength <= 0.15)
 								{
 									continue;
-								}
-								// ① 龙卷预警 ETA（与 tornadoObscure 开关无关）：龙卷锚在风暴的
-								// 切向偏移上、随风暴整体向 +角 移动 → 玩家在西侧就是逼近中。
-								// 供 WeatherAudio 在抵达前 N 现实秒起播预警曲。
-								// 计时基准取**漏斗边缘**（扣掉核半径）：风暴移速被 ×0.35 缩放到
-								// 4-6 m/s，"距中心 15 秒"只等于 60-90m（那时漏斗早罩住你了）——
-								// 扣掉核半径后，"到达"= 漏斗壁碰到你，15 秒 ≈ 230m 外，才是想要的预警量。
-								double offM = WeatherSystem.WrapPi(s.centerAngle + fx.sOff * s.Rmax / pr - camAng) * pr;
-								double absM = Math.Abs(offM);
-								if (altOk && (nearestTornadoDistM < 0f || absM < nearestTornadoDistM))
-								{
-									nearestTornadoDistM = (float)absM;
-								}
-								// 接近速度 = 风暴移速 − 飞船自身沿轨道切向速度（+角为正）：
-								// 原地不动 = 只靠风暴移速（原行为）；迎上去更早触发、同向逃跑则解除。
-								double vT = PlayerOrbitSpeed(cam);
-								double closing = s.moveSpeed - vT;
-								if (altOk && offM < 0.0 && closing > 0.25)
-								{
-									double coreM = s.TornadoCoreR(fx);
-									double spanM = absM - coreM;
-									float warp = Mathf.Max(timeScaleReal, 0.01f);
-									// 换算成**现实秒**（÷时间加速倍率）：HUD 倒计时与预警曲都按
-									// 玩家真实感受到的时间走，不看时间加速。
-									float eta = (float)(Math.Max(0.0, spanM) / closing / warp);
-									if (nearestTornadoEta < 0f || eta < nearestTornadoEta)
-									{
-										nearestTornadoEta = eta;
-										nearestTornadoCoreM = (float)coreM;   // 最紧迫的那个决定用哪首曲子
-										nearestTornadoSpeedReal = (float)(closing / warp);
-									}
 								}
 								if (!TyphoonConfig.I.tornadoObscure)
 								{
@@ -417,9 +372,6 @@ public class TyphoonManager : MonoBehaviour
 			dt = 30.0;
 		}
 		gameDt = dt;
-		// 时间加速倍率（游戏秒/现实秒）：预警曲的提前量是"现实秒"口径（要求
-		// "抵达前 15 现实秒"），而 ETA 是用游戏秒算的（距离÷移速）→ 必须换算，
-		// 否则 1000× 加速下 15 游戏秒 = 0.015 现实秒，音乐会等到龙卷贴脸才响。
 		float rdt = Time.unscaledDeltaTime;
 		if (dt > 0.0 && rdt > 1e-5f)
 		{
@@ -1832,9 +1784,6 @@ public class TyphoonManager : MonoBehaviour
 		{
 			return;
 		}
-		// 龙卷预警（ETA + 到最近龙卷的距离，CheckDebrisImpacts 本帧已算）→ 音频层。
-		// 两个都要：ETA 只表示"逼近中"（龙卷越过玩家后恒 -1），距离用于"抵达后继续播"。
-		audio.SetTornadoAlert(nearestTornadoEta, nearestTornadoDistM, nearestTornadoCoreM);
 		try
 		{
 			Location pl = GetPlayerLocation();
