@@ -86,7 +86,7 @@ public class StormRenderer : MonoBehaviour
 	internal StormDownburstCloud downburstCloud;
 	private float cutBlend; // 0=全侧面 → 1=全剖面（设置页互斥切换，阻尼过渡不突兀）
 	// 性能：仅跳过投影 <8px 的亚像素云盘（视觉不可辨）；风暴数量不设上限，
-	// 由各风暴自身的屏外剔除 + 矩形 quad 填充率优化承担（用户硬要求：数量无限制）
+	// 由各风暴自身的屏外剔除 + 矩形 quad 填充率优化承担（风暴数量无限制）
 	private const float MinCloudPx = 8f;
 
 	private Texture2D atlas;
@@ -123,14 +123,14 @@ public class StormRenderer : MonoBehaviour
 	// 粒子模拟用游戏世界时间差（与逻辑层风暴移动同步，时间加速不甩粒子）
 	private double lastSimWT;
 	private double simDt;
-	// 性能优化（用户：只实时渲染正在影响飞船的风暴，其他风暴粒子不补充不删除
+	// 性能优化（只实时渲染正在影响飞船的风暴，其他风暴粒子不补充不删除
 	// 只移动、保留打雷）：puffLive=true 时粒子正常重生/衰减；false 时粒子不死不重生，
 	// 只按风场移动（远风暴省 SpawnPuff 开销）。
-	// 优化已退役（用户：就是这个导致云被吃——非活区粒子移动但
+	// 优化已退役（就是这个导致云被吃——非活区粒子移动但
 	// 不重生 = 净流失）：粒子现在任何距离都走完整生命周期。
-	// puffLive/puffFreeze 冻结分级整体退役（用户：粒子冻结像卡住，去了）：
+	// puffLive/puffFreeze 冻结分级整体退役（粒子冻结像卡住，去了）：
 	// 粒子任何距离全量更新，字段删除。
-	// 生成动画（用户：生成也来搞个动画）：系统生成/类型转变后 0→1（2 秒）
+	// 生成动画：系统生成/类型转变后 0→1（2 秒）
 	// 云粒子从透明渐入，配合粒子过渡。public — Manager 生成时置 0 触发。
 	public float spawnAnimT = 1f;
 
@@ -150,13 +150,13 @@ public class StormRenderer : MonoBehaviour
 	public const int TopQueueSky = 3400;
 	public const int TopSortingBase = 3500;
 
-	// 固化 — far 台风大小倍率(默认 1.5x，用户确认完美)
+	// 固化 — far 台风大小倍率(默认 1.5x，已定)
 	public static float farSizeScale = 1.5f;
 
 	// 下击暴流排线宽（CloudR 倍数，原 0.3Rmax ÷ 2.8 = 0.107）。
 	public static float downburstGap = 0.107f;
 
-	// 雨滴形状（用户实测固化：长 0.05、宽 0.1 短细雨丝）。
+	// 雨滴形状（实测固化：长 0.05、宽 0.1 短细雨丝）。
 	public static float rainLenScale = 0.05f;       // 雨长倍率
 	public static float rainWidScale = 0.1f;        // 雨宽倍率
 
@@ -170,14 +170,14 @@ public class StormRenderer : MonoBehaviour
 	public static float[] windZoneGain = new float[11] { 1.2f, 1.2f, 1.2f, 1.2f, 1.2f, 1.0f, 1.2f, 1.2f, 1.2f, 1.2f, 1.2f };
 	public static string[] windZoneNames = new string[11] { "外围弱", "较弱", "中", "较强", "强·眼壁", "风眼弱", "强·眼壁", "较强", "中", "较弱", "外围弱" };
 
-	// 暖化压蓝（用户：背景还是蓝的，要其他色克下蓝色）：原 (0.11,0.12,0.17)/
+	// 暖化压蓝（压制背景蓝色）：原 (0.11,0.12,0.17)/
 	// (0.34,0.36,0.46) B 通道最高 → 风暴灰布/云底色偏蓝。提 R 压 B → 黄褐暖调
 	// （风暴云内/底部光线偏黄褐，与 云中偏黄一致）。
 	private static readonly Color CanopyLow = new Color(0.16f, 0.14f, 0.12f);
 	private static readonly Color CanopyHigh = new Color(0.44f, 0.41f, 0.34f);
 	private static readonly Color CloudLow = new Color(0.3f, 0.32f, 0.38f);
 	private static readonly Color CloudHigh = new Color(0.98f, 0.98f, 1f);
-	// 巨行星/厚大气云色（用户：木星/土星/海王星特有风暴环境）：
+	// 巨行星/厚大气云色（木星/土星/海王星特有风暴环境）：
 	// atmoClass==2 巨行星：云色向行星表面基准色偏移（大红斑橙红/大白斑亮白/大暗斑青蓝）；
 	// atmoClass==1 金星类：硫酸云偏黄。BuildBack 每帧刷新，puff 循环乘 rgb（alpha 不变）。
 	private Color cloudTint = Color.white;
@@ -499,7 +499,7 @@ public class StormRenderer : MonoBehaviour
 		bool sc = StormShaderCloud.Available;
 		canopyN = sc ? 0 : Mathf.Clamp(i.canopyPuffs, 0, 4000);
 		cloudN = sc ? 0 : Mathf.Clamp(i.cloudPuffs, 0, 4000);
-		// 雨密度 ×3（用户要求）：rainDrops(1700) ×3 钳 12000。
+		// 雨密度 ×3（设计要求）：rainDrops(1700) ×3 钳 12000。
 		int num = Mathf.Clamp(i.rainDrops * 3, 0, 12000);
 		puffs = new Puff[canopyN + cloudN];
 		for (int j = 0; j < canopyN; j++)
@@ -670,7 +670,7 @@ public class StormRenderer : MonoBehaviour
 	// 风暴底部连片的阴云层 overcast deck（雷暴下方/风暴周围低垂云幕，对应 CanopyLow 颜色
 	// 与天空层 botBase 共用）。视觉语义二选一后定：**底部阴云层**（0.12 风速系数注释：非
 	// 物理——压低顶层平流，保云顶形态稳定，不把阴云层吹散）。colorBase 保持 暖化
-	// 审美（用户确认过云色），CanopyLow 蓝灰为天空层底色（物理云底暗灰）。
+	// 审美（云色已定），CanopyLow 蓝灰为天空层底色（物理云底暗灰）。
 	private Puff SpawnPuff(int kind)
 	{
 		Puff result = new Puff
@@ -697,7 +697,7 @@ public class StormRenderer : MonoBehaviour
 			}
 			else if (isRotary)
 			{
-				// 台风大 puff 分布按等级（用户：台风眼依旧存在于每个等级——原
+				// 台风大 puff 分布按等级（台风眼依旧存在于每个等级——原
 				// Random.Range(0.5f,4.6f) 中心 0~0.5R 无任何 puff，TD/TS 即使 BuildBack 的
 				// num6 中心满云也无粒子可画 → 假眼； 只修了 num6 公式漏了分布）。
 				float eyeR0 = (float)WeatherSystem.TyphoonEyeR(S.category);
@@ -728,7 +728,7 @@ public class StormRenderer : MonoBehaviour
 			}
 			else
 			{
-				// 中心假眼修复（用户：所有非台风系统中间稀两边密）：原 num =
+				// 中心假眼修复（所有非台风系统中间稀两边密）：原 num =
 				// Random^0.55×2.0——指数<1 把分布拉向大值（边缘），中心没有大云团，
 				// 尺寸×30% 放大后空洞更明显（"疑似台风眼"）。改 ^1.6 中心聚集：
 				// 中心大云团密实无眼，边缘仍有 puff 过渡（0.5-2.0Rmax 占 ~58%）。
@@ -748,7 +748,7 @@ public class StormRenderer : MonoBehaviour
 				// 飑线：沿线拉长（num=沿线距离，长 8R 的云带）
 				num = Random.Range(0.2f, 4.0f);
 				// 环流注入：主体云出生偏底部（中心上升气流入口），粒子被抬升
-				// 到顶部外散 → 出界回收再注入底部 = 自维持环流动画（用户：粒子从中间
+				// 到顶部外散 → 出界回收再注入底部 = 自维持环流动画（粒子从中间
 				// 向上往外跑时生的太慢——原 num2 全高度均匀随机，底部中心无持续注入，
 				// 上升通道稀疏）。指数 >1 偏 0（底部）。
 				num2 = Math.Pow(Random.value, 1.6) * 0.9 + 0.1;
@@ -849,7 +849,7 @@ public class StormRenderer : MonoBehaviour
 			return;
 		}
 		float dt = Mathf.Min(Time.deltaTime, 0.2f);
-		// 粒子跟不上时间加速修复（用户：似乎有粒子没跟上时间加速）：
+		// 粒子跟不上时间加速修复（似乎有粒子没跟上时间加速）：
 		// 粒子位置/生命周期改用游戏世界时间差 simDt（与逻辑层风暴中心移动一致），
 		// 动画/闪电/节流仍用现实 dt（视觉节奏）。原粒子用 centerVel×dt_现实（≤0.2s/帧），
 		// 而风暴中心一帧移动 moveSpeed×dt_逻辑（时间加速下可 30 游戏秒/帧）→ 时间加速
@@ -891,7 +891,7 @@ public class StormRenderer : MonoBehaviour
 		Vector3 position = main2.transform.position;
 		camG = WorldView.ToGlobalPosition(new Vector2(position.x, position.y));
 		camLocal = WorldView.ToLocalPosition(camG);
-		// 活区/冻结分级已整体退役（用户：粒子冻结像卡住，去了）：粒子任何
+		// 活区/冻结分级已整体退役（粒子冻结像卡住，去了）：粒子任何
 		// 距离都全量更新，不再需要 puffLive/puffFreeze 判定。
 
 		// 传送保护：飞船传送/世界重建时相机或台风中心本地坐标会单帧大跳，
@@ -1034,7 +1034,7 @@ public class StormRenderer : MonoBehaviour
 		else
 		{
 			// Near-space (rs=1) path — working behaviour.
-			// 修复"风暴随火箭飞天"（用户：逻辑层没问题，渲染层风暴能随火箭飞天）：
+			// 修复"风暴随火箭飞天"（逻辑层没问题，渲染层风暴能随火箭飞天）：
 			// 原 near 模式 align=false（顶点 = ToLocalPosition 绝对本地坐标，相对 WorldView
 			// positionOffset）+ anchor=camLocal（GO 锚定相机）→ 最终 = camLocal + 顶点 =
 			// 双重偏移：相机（火箭）移动时 GO 跟着动、顶点不动，风暴整体随火箭飞天。
@@ -1203,7 +1203,7 @@ public class StormRenderer : MonoBehaviour
 			float num3 = Mathf.Clamp((float)(s.Vmax / 78.0), 0.5f, 1f);
 			Color canopyLow = CanopyLow;
 			Color botBase = Color.Lerp(CanopyLow, CanopyHigh, num3 * 0.6f);
-			// 龙卷内部能见度骤降（用户要求）：玩家进入漏斗沙尘区（TyphoonManager 逐帧算出的
+			// 龙卷内部能见度骤降（设计要求）：玩家进入漏斗沙尘区（TyphoonManager 逐帧算出的
 			// tornadoObscure 0-1）时，天空穹顶整片转沙褐并迅速压到接近不透明 → 屏幕被"沙幕"
 			// 糊住（配合 TyphoonManager 的褐化/压暗后处理 = 能见度骤降）。原来穹顶只是灰布
 			// （op 上限由强度决定），没有"进沙暴眼"的失明感。
@@ -1468,7 +1468,7 @@ public class StormRenderer : MonoBehaviour
 		float torVisMul = Mathf.Lerp(1f, 1.5f, Mathf.Clamp01(torObs));
 		// 沙尘暴粒子雾：玩家越深陷沙尘暴(dustObscure→1)，沙墙/地面尘带越密成墙(白化感)。
 		float dustVisMul = Mathf.Lerp(1f, 1.6f, Mathf.Clamp01(TyphoonManager.dustObscure));
-		// 巨行星/厚大气云色（用户：金星/木星/土星/海王星特有风暴环境）：
+		// 巨行星/厚大气云色（金星/木星/土星/海王星特有风暴环境）：
 		// atmoClass==2 云色向行星表面基准色偏移（GetTerrainColor 采样纹理——贴图从北极
 		// 投影，UV 映射 SFS 内部处理），atmoClass==1 金星硫酸云偏黄；地球类保持白色。
 		// 沙尘暴固定沙色（干燥系统，不管行星大气分级——沙尘层本色）。
@@ -1526,7 +1526,7 @@ public class StormRenderer : MonoBehaviour
 		// 让 puffs 云层写入缓冲后部（index = i + phenomenaQuads），附属现象从 0 开始 →
 		// 云层 index 大 = 更上层，龙卷漏斗顶端/下击暴流出生点被云体遮挡（藏进云里）。
 		int phenomenaQuads = A.backQuads - puffs.Length;
-		// 消散渐隐（用户：粒子消失可能是消散机制问题）：消散期（stage=2 寿命尾段）
+		// 消散渐隐（粒子消失可能是消散机制问题）：消散期（stage=2 寿命尾段）
 		// 全链淡出——粒子/附属/雨 alpha 统一乘 DissolveFade（1→0），寿命到头移除时已
 		// 渐隐完毕，不再"啪"一下整团消失。
 		float dissolveFade = s.DissolveFade();
@@ -1537,7 +1537,7 @@ public class StormRenderer : MonoBehaviour
 		// 本速度（跟随风暴整体移动）——修复原 SampleWind 含不均匀 drift 分量（中心
 		// 0.675×drift < 风暴速度 1.0×drift）把粒子推挤到 4.6Rmax 重生消失的"从左到右消"。
 		Double2 centerVel = s.CenterVelocity();
-		// 去掉 真冻结（用户：粒子那一刻就像卡了一样，所以去了——>15Rmax
+		// 去掉 真冻结（粒子那一刻就像卡了一样，所以去了——>15Rmax
 		// 冻结时云团完全静止像卡住，视觉差；且粒子全量更新成本可接受）。粒子现在任何
 		// 距离都全量构建：移动 + 生命周期 + 重生（云永远在动，远处也流畅）。
 		for (int i = 0; i < puffs.Length; i++)
@@ -1562,7 +1562,7 @@ public class StormRenderer : MonoBehaviour
 			puff.windT -= dt;   // 采样缓存保持现实节奏（时间加速下 0.1 游戏秒瞬间耗尽会每帧全量采样， 优化失效）
 			ref Double2 pos = ref puff.pos;
 			pos += (val * ((puff.kind == 0) ? ((double)simDt * 0.12) : ((double)simDt)) + centerVel * simDt);   // 粒子位置用游戏时间 dt，与风暴中心同步（时间加速不甩粒子）
-			// 去掉 性能优化（用户：就是这个导致云被吃——非活区粒子
+			// 去掉 性能优化（就是这个导致云被吃——非活区粒子
 			// 不死不重生）：life 无条件递减（正常生命周期），粒子在任何距离都走完整
 			// 生命周期+重生，云团永远稳定。开销可忽略（2600 粒子 26-140s 寿命 → 每秒
 			// 仅 ~30 次重生， 优化收益极小、副作用致命）。
@@ -1600,7 +1600,7 @@ public class StormRenderer : MonoBehaviour
 			// 台风：眼壁环（num5 偏置产生"眼"）
 			// 飑线：线状——阵风锋在 ro≈0.9 处最亮，向两侧衰减（沿经度拉长由 SpawnPuff 保证）
 			// 单体类：中心云团——ro 中心最浓、单调向外衰减（无风眼）
-			// 云缘柔和（用户：云体与蓝天边缘过渡突兀）：
+			// 云缘柔和（云体与蓝天边缘过渡突兀）：
 			// 台风眼壁 0.45→0.6（眼壁内外更柔和）；单体径向衰减 1.15→1.7（渐隐范围更大）；
 			// 非台风云缘统一加碎絮噪声（边缘过渡带按 seed 径向正弦扰动）→
 			// 云团边缘破碎蓬松，不再是一条规则圆弧硬边怼着蓝天。
@@ -1614,7 +1614,7 @@ public class StormRenderer : MonoBehaviour
 				// 眼壁按强度分级（TyphoonEyeR：STS 0.22 → 超强 0.40，贴近现实
 				// 眼径 30-60km×30%=9-18km）+ 眼内稀云：眼内（ro<眼壁）一层稀薄云
 				// （真实台风眼内低云/薄云），台风越强眼内越稀（cat2 0.12 → cat6 0.03）。
-				// 眼清晰度由能量驱动（用户：能量制可以搞眼清晰程度，消散时眼自己
+				// 眼清晰度由能量驱动（能量制可以搞眼清晰程度，消散时眼自己
 				// 就没了）：能量高 → 眼壁锐利 + 眼内稀云（清晰台风眼）；能量降 → 眼壁模糊
 				// 变宽 + 眼内被云填（眼壁崩塌）；消散期 → 眼结构消失变均匀云团，配合
 				// DissolveFade 整体渐隐——"眼先没了，风暴再散"的自然消散视觉（气象真实：
@@ -1706,7 +1706,7 @@ public class StormRenderer : MonoBehaviour
 			}
 			else
 			{
-				// 非台风差异化（用户：全都特别像）：径向云团宽度按类型——
+				// 非台风差异化（全都特别像）：径向云团宽度按类型——
 				// 超级单体=紧凑浓核（0.9）、多单体=稍宽（1.45）、MCS=大而散（1.9）、单体=中等（1.7）。
 				// 形态签名：单体改窄高柱（1.7→1.2，孤立柱），超单紧凑浓核不变（墙云
 				// 在下方独立调制）。
@@ -1896,7 +1896,7 @@ public class StormRenderer : MonoBehaviour
 		// grow = min(形成相位, 强度)：形成时向下长、消散时向上缩（消散动画）；
 		// 顶端喇叭口接云底（wall cloud，解决"漏斗没接上云体"）；颜色提亮清晰。
 		// grow 太小整体隐藏：避免 phase=0 时全部圆盘塌缩在云底叠成大圆盘
-		// （"先出现在云底、长好后在地面"的观感错位，用户反馈"生成后突然变位置"）。
+		// （"先出现在云底、长好后在地面"的观感错位，实测反馈）。
 		// 多实例遍历（数量限制解除 + 随机位置）：每龙卷独立锚点/强度/相位。
 		// 统一涡柱生效时关闭旧 2D 圆盘列漏斗（保留螺旋/碎片/卷尘环作为动效点缀），
 		// 消除 2D 大喇叭口与 3D 单调漏斗重影；bundle 缺失则完整回退 2D 漏斗。
@@ -1921,7 +1921,7 @@ public class StormRenderer : MonoBehaviour
 				// 生长方向修正：漏斗顶端恒接云底（t=1 → Hbase+torRise），底端 = (Hbase+torRise)×(1−grow)
 				// 从云内向下长（grow 0→1 底端下降到地面）。原公式顶端随 grow 上移、底端恒在地面
 				// → 看起来"从地上长起来"（方向反了）。
-				// 漏斗本体改纯静态形态粒子（用户确认：要有不会动、只构筑形态的粒子）：
+				// 漏斗本体改纯静态形态粒子（已确认要有不会动、只构筑形态的粒子）：
 				// 去掉 spin 旋转 + sway 摆动，14 层圆盘位置固定（仅随 grow 上下做形成/消散动画），
 				// 稳定构筑漏斗骨架；旋转动感全部交给螺旋（贴壁转）/碎片（卷升）/卷尘环（翻卷）。
 				int layers = 14;
@@ -1937,7 +1937,7 @@ public class StormRenderer : MonoBehaviour
 					double t = (double)li / (double)(layers - 1);
 					double hh = (S.Hbase + torRise) * (1.0 - grow * (1.0 - t));
 					// 细漏斗本体 + 顶端喇叭口（t>0.8 宽展接云底）
-					// 可见性加强（用户：自带滤镜下龙卷要更明显）：本体整体加宽 1.6 倍
+					// 可见性加强（自带滤镜下龙卷要更明显）：本体整体加宽 1.6 倍
 					// （地面 174 m → 现实等效 580 m，仍在强龙卷 100-500 m 量级上沿），
 					// 滤镜灰化+屏幕比例下不再是"一根细线"。
 					double rr = torRef * (0.024 + 0.085 * t);
@@ -1982,7 +1982,7 @@ public class StormRenderer : MonoBehaviour
 					}
 					// 漏斗颜色按类型（龙卷滤镜讨论：壁预提亮防灰化发绿；水龙卷白水、
 					// 陆龙卷土色）；rope-out 底部先透（alpha × (0.4+0.6×t) 底部消失）。
-					// 可见性加强（用户：滤镜下龙卷要更明显）：整体再提亮一档 + 壁下加一层
+					// 可见性加强（滤镜下龙卷要更明显）：整体再提亮一档 + 壁下加一层
 					// 暗衬底（拉对比：亮壁压在暗衬上，灰化滤镜下也仍是明确的锥体剪影）。
 					Color wallCol = new Color(0.86f, 0.89f, 0.97f);
 					Color coreCol = new Color(0.96f, 0.98f, 1f);
@@ -2094,7 +2094,7 @@ public class StormRenderer : MonoBehaviour
 		// 附属龙卷（粒子 2/2：螺旋）：亮白小粒子绕漏斗轴螺旋旋转，
 		// 在漏斗半径范围内流动 + 整体来回摆动（螺旋动感）。
 		// grow 太小整体隐藏：避免 phase=0 时全部圆盘塌缩在云底叠成大圆盘
-		// （"先出现在云底、长好后在地面"的观感错位，用户反馈"生成后突然变位置"）。
+		// （"先出现在云底、长好后在地面"的观感错位，实测反馈）。
 		// 多实例遍历。纯 3D 涡柱路线下关闭 2D 螺旋粒子。
 		if (S != null && S.planet != null && num2 < A.backQuads && !StormVortexCloud.Available)
 		{
@@ -2139,7 +2139,7 @@ public class StormRenderer : MonoBehaviour
 		// 附属龙卷（粒子 3/3：碎片 debris）：地面被卷起的碎屑，绕漏斗轴螺旋
 		// 上升（模拟 EF5 级"车大小碎片空中飞"），土棕色调。
 		// grow 太小整体隐藏：避免 phase=0 时全部圆盘塌缩在云底叠成大圆盘
-		// （"先出现在云底、长好后在地面"的观感错位，用户反馈"生成后突然变位置"）。
+		// （"先出现在云底、长好后在地面"的观感错位，实测反馈）。
 		// 多实例遍历。纯 3D 涡柱路线下关闭 2D 碎片粒子。
 		if (S != null && S.planet != null && num2 < A.backQuads && !StormVortexCloud.Available)
 		{
@@ -2308,7 +2308,7 @@ public class StormRenderer : MonoBehaviour
 				viewDirG = viewDirG.magnitude > 1.0 ? viewDirG.normalized : perpP;
 			// //// — 下击暴流=连续气流 + 生命周期克隆 + 多排并排：
 			// ：8 波次 × 8 粒子，排线收窄到 1.0Rmax（粒子间距最小，密集一排）；
-			// 这套"多波次并排下落+触地掀开+渐隐"渲染器可复用于降雨（用户洞察）。
+			// 这套"多波次并排下落+触地掀开+渐隐"渲染器可复用于降雨（设计经验）。
 			int dropsN = 64;
 			int waves = 8;
 			int perWave = dropsN / waves;
@@ -2367,7 +2367,7 @@ public class StormRenderer : MonoBehaviour
 				Double2 planetPos = stormC + radialP * hh + perpP * offsetFinal;
 				Vector2 cen = WorldView.ToLocalPosition(planetPos);
 				Vector2 qc = align ? (cen - alignOrigin) : cen;
-				// 视觉改造（用户：下击暴流效果可以改）：原来是一串圆点（像雨滴），
+				// 视觉改造（下击暴流效果可以改）：原来是一串圆点（像雨滴），
 				// 现在改成沿下落方向拉长的"气流条"——下落段细长（下冲感），触地扩散段
 				// 横向摊开同时颜色由冷灰转土尘（掀尘）：
 				//   halfH = 沿径向（下落）的长半轴；halfW = 横向窄半轴。
@@ -2633,14 +2633,14 @@ public class StormRenderer : MonoBehaviour
 				}
 			}
 		}
-		// 11 区分段黑框 / 风圈线调试绘制（Shift+F2）已移除（用户：清理调试按键）。
+		// 11 区分段黑框 / 风圈线调试绘制（Shift+F2）已移除（清理调试按键）。
 		// 风圈信息仍由 HUD 文字显示（风圈 7级≈xx km 等）。
 		// 图层反转后 puffs 写入 index i+phenomenaQuads（后部），附属现象占 index 0..phenomenaQuads-1，
 		// 全部 backQuads 都被填满（puffs.Length+phenomenaQuads == backQuads）→ 隐藏起点=backQuads（无未用顶点）。
 		HideRest(A.bV, A.bC, puffs.Length + phenomenaQuads, A.backQuads);
 	}
 
-	// 调试黑框绘制（DrawZoneRect/DrawEdge/DrawZoneTick）已移除（用户：清理调试按键）。
+	// 调试黑框绘制（DrawZoneRect/DrawEdge/DrawZoneTick）已移除（清理调试按键）。
 
 	// 附属现象实例锚点（行星全局）：合并动画中心 + 切向偏移（sOff×CloudR，沿经度方向）。
 	// 多实例龙卷/下暴各自独立位置（随机合适位置生成，数量限制解除）。
@@ -2695,7 +2695,7 @@ public class StormRenderer : MonoBehaviour
 			SkipRain();
 			return;
 		}
-		// 性能（用户明确：视距 1500 内才渲染雨、单体/多单体 2500；且只渲染
+		// 性能（要求视距 1500 内才渲染雨、单体/多单体 2500；且只渲染
 		// 离玩家最近系统的雨）—— 放宽的 3000/4000 回归 1500/2500（"过早消失"
 		// 那轮已定位是落地淡出问题并修复，与视距裁剪无关）。
 		// 注：可见性判定每帧都跑（很便宜），只有下面的逐滴构建循环才隔帧。
@@ -2769,7 +2769,7 @@ public class StormRenderer : MonoBehaviour
 		{
 			num2 = Smooth01((0.536 - num) / 0.429) * Math.Exp(0.0 - WeatherSystem.Pow2(num / 0.679));
 		}
-		// 雨"空中不可见"修复（用户：在空中就不可见）：旧因子以玩家高度 > 云底
+		// 雨"空中不可见"修复（在空中就不可见）：旧因子以玩家高度 > 云底
 		// 1.2 倍（Hbase×2.0 处归零）就整层隐藏雨——对流系统云底 SFS 只有 150-300m，
 		// 玩家飞几百米雨就没了，而雨柱实际从云底垂到地面，进云/高空往下依然可见。
 		// 改为云顶之上才淡出：h < Htop 全可见，Htop→Htop×1.5 线性淡出（太高雨柱细节亚像素）。
@@ -2830,11 +2830,11 @@ public class StormRenderer : MonoBehaviour
 		// 全局降雨量倍率（StarwayWeatherAPI.Rainfall / 设置页）：同时控制雨幕不透明度与雨丝宽度
 		float rainMul = Mathf.Clamp(TyphoonConfig.I.rainfall, 0f, 3f);
 		float num8 = (float)TyphoonConfig.I.rainOpacity * (float)num2 * (float)s.MergeFade() * spawnAnimT * s.DissolveFade() * rainMul;
-		// 雨改细长条 + 随机密集（用户：不要并排、要密集、发射器放云里、图层最低）：
+		// 雨改细长条 + 随机密集（不要并排、要密集、发射器放云里、图层最低）：
 		// 粒子独立随机横向分布（确定性伪随机，不排成排）、错相位连续下落（任意时刻各高度
 		// 都有雨 = 密集雨幕）、发射器在云内（Hbase+15% 云带，雨从云里冒出来被云盖住）；
 		// 细长条（halfW 极窄 × halfL 长，长轴=下落方向 radialDir）。
-		// 锚定修复（用户：玩家动现象跟着动）：原 cen = stormLocal(ToLocalPosition 后)
+		// 锚定修复（玩家动现象跟着动）：原 cen = stormLocal(ToLocalPosition 后)
 		// + radialDir×hh + perp×offsetX（相机本地坐标再加偏移，相机旋转/移动时偏移方向错位）。
 		// 改与云层 puff 同构：行星全局偏移 → 一次 ToLocalPosition（stormC + radialP×hh + perpP×offsetX）。
 		// 边缘稀疏：横向分布改幂分布（u^1.5 向中心聚集）→ 越边缘的雨越不密集。
@@ -2850,7 +2850,7 @@ public class StormRenderer : MonoBehaviour
 		double vt = 9.0 + 0.55 * Math.Min(s.Vmax, 120.0);
 		double fallRate = snow ? 0.6 : 1.6 * Mathf.Clamp((float)(vt / 9.5f), 0.8f, 1.8f);
 		double fall = (s.age * fallRate) % 1.0;
-		// 雨柱触地修复（用户：雨在落到地面前就消失）：原落点 hh=0 = 海平面
+		// 雨柱触地修复（雨在落到地面前就消失）：原落点 hh=0 = 海平面
 		// （FromStorm 基准 = planet.Radius），地形高于海平面（山地/高原）时雨滴到海平面
 		// 就开始淡出、实际地面还在上方 → 雨柱悬空/提前消失。改用风暴中心地形高度做落点
 		// 基准（8s 节流采样，GetTerrainHeightAtAngle 内部有数组分配不可每帧调）。
@@ -2874,7 +2874,7 @@ public class StormRenderer : MonoBehaviour
 			* (snow ? 1f : Mathf.Clamp((float)(vt * vt / 90.25f), 0.7f, 2.2f)), 0.3f);   // 拖尾 ∝ v_t²
 		// 雨幕横向范围：台风 1.25 CloudR（螺旋雨带完整铺开）、对流 0.893 CloudR
 		double lineW = vR * ((S.type == StormType.Typhoon) ? 1.25 : 0.893);
-		// 雨随风倾斜（用户：按风速倾斜，8 级开始维持极度倾斜 85° 不再继续）：
+		// 雨随风倾斜（按风速倾斜，8 级开始维持极度倾斜 85° 不再继续）：
 		// 水平风速 vH（val5.x=切向风分量）→ 倾斜角 = min(85°, 5°/m/s×vH)（8级 17.2 m/s → 86 → 锁 85°）；
 		// 长轴 = 垂直方向旋转 tiltRad 朝顺风方向（雨被吹斜成斜雨丝/横雨）。
 		// R4 雨倾角改物理映射（审查🟡-R4：原 5°/m/s 线性 17m/s 就 85°，物理

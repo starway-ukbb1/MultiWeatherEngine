@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MultiWeatherEngine;
 
 // ===================== UI 主题层（与 SpaceXHUD 统一色系 + 避让布局） =====================
-// 目标（用户要求）：
+// 目标（设计要求）：
 //  ①颜色统一系：色板直接照抄 SpaceXHUD/Palette.cs（其源头是 Mods/MenuRestyler/colors.json），
 //    风暴强度色阶也在同一饱和度/亮度带上重排 —— 两个 mod 同屏时是同一套视觉语言；
 //  ②布局适配：SpaceXHUD 占满"顶部 80×s 条"与"底部 158×s 条"（s = min(h/1080, w/1920)），

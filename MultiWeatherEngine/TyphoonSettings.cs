@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace MultiWeatherEngine;
 
-// SFS 设置内嵌配置页（用户：学习 BuildSettings/MenuRestyler 在设置里加入
+// SFS 设置内嵌配置页（学习 BuildSettings/MenuRestyler 在设置里加入
 // 自己的设置项）：走 UITools 的 ConfigurationMenu（Settings -> Mods Settings -> starway-weather）。
 // 结构参考 MenuRestyler.RestylerSettings：ConfigurationMenu.Add(title, tabs) + Builder 构建。
 // 依赖：Mods/UITools（MenuRestyler 同款），未装或加载失败时 try-catch 静默降级（HUD/配置不变）。
@@ -74,7 +74,7 @@ public static class TyphoonSettings
 	}
 
 	// fix2 — 带 min/max 范围约束的 NumRow（NumberInput 无内置范围限制，
-	// 用户可输入负数/超大值）。回写 ni.Value 会递归触发 OnValueChangedEvent（setter
+	// 可输入负数/超大值）。回写 ni.Value 会递归触发 OnValueChangedEvent（setter
 	// 无条件调 OnValueChanged → 爆栈），用 updating 标志防重入：回写时跳过回调，
 	// 回写完毕再手动 set + Save。
 	private static void ClampedNumRow(Box box, int w, string name, double value, float step, float min, float max, Action<float> set)
@@ -93,7 +93,7 @@ public static class TyphoonSettings
 				float clamped = Mathf.Clamp(v, min, max);
 				if (Mathf.Abs(clamped - v) > 0.0001f)
 				{
-					// 输入越界 → 回写显示为钳位后的值（用户看到 -5 → 自动变 0）
+					// 输入越界 → 回写显示为钳位后的值（输入 -5 → 自动变 0）
 					updating = true;
 					ni.Value = clamped;
 					updating = false;
@@ -135,7 +135,7 @@ public static class TyphoonSettings
 		Section(box, w, "音效");
 		ToggleRow(box, w, "天气音效", () => TyphoonConfig.I.weatherAudio, delegate (bool v) { TyphoonConfig.I.weatherAudio = v; });
 		// fix2 — ClampedNumRow 0-1：原 NumRow 无范围约束，可输入负数（内部 Clamp01
-		// 到 0 → 静音，但 UI 仍显示负数 → 用户以为"音量没生效"）。ClampedNumRow 回写钳位值。
+		// 到 0 → 静音，但 UI 仍显示负数 → 误以为数值未生效）。ClampedNumRow 回写钳位值。
 		ClampedNumRow(box, w, "音量 (0-1)", TyphoonConfig.I.weatherVolume, 0.05f, 0f, 1f, delegate (float v) { TyphoonConfig.I.weatherVolume = v; });
 		Section(box, w, "相机");
 		ToggleRow(box, w, "相机抖动", () => TyphoonConfig.I.cameraShake, delegate (bool v) { TyphoonConfig.I.cameraShake = v; });

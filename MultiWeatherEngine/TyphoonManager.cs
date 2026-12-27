@@ -141,7 +141,7 @@ public class TyphoonManager : MonoBehaviour
 	}
 
 	// ===== 风暴抛出的障碍物（树/石）撞击火箭 =====
-	// 用户点出的机制落地：游戏原生就有 DestructionReason.RocketCollision / TerrainCollision，
+	// 机制：游戏原生就有 DestructionReason.RocketCollision / TerrainCollision，
 	// 只要障碍物撞上火箭，解体 + 失败菜单全由游戏自己处理。这里只负责"判定撞击 + 触发"：
 	// debris 由本 mod 自研模拟（质点 + 气动阻力，见 WeatherSystem.AdvanceDebris），
 	// 位置是行星全局坐标，比较前统一转 Unity 世界坐标（与部件 transform.position 同系）。
@@ -387,7 +387,7 @@ public class TyphoonManager : MonoBehaviour
 		}
 	}
 
-	// 世界时间推进（游戏秒）。自然生成频率按**游戏时间**计时（用户要求）：时间加速
+	// 世界时间推进（游戏秒）。自然生成频率按**游戏时间**计时（设计要求）：时间加速
 	// 倍率越高，游戏时间走得越快 → 风暴生成/演化同步快进，与 mod 的能量制生命周期、
 	// 移动、升级同一套"时间加速=快进等待"语义。原实现用 Time.deltaTime（现实秒）计时，
 	// 于是 1000× 加速下"每 30-70 现实秒一个风暴"= 13-28 游戏小时一个，与现实节奏割裂。
@@ -417,7 +417,7 @@ public class TyphoonManager : MonoBehaviour
 			dt = 30.0;
 		}
 		gameDt = dt;
-		// 时间加速倍率（游戏秒/现实秒）：预警曲的提前量是"现实秒"口径（用户明确要
+		// 时间加速倍率（游戏秒/现实秒）：预警曲的提前量是"现实秒"口径（要求
 		// "抵达前 15 现实秒"），而 ETA 是用游戏秒算的（距离÷移速）→ 必须换算，
 		// 否则 1000× 加速下 15 游戏秒 = 0.015 现实秒，音乐会等到龙卷贴脸才响。
 		float rdt = Time.unscaledDeltaTime;
@@ -436,7 +436,7 @@ public class TyphoonManager : MonoBehaviour
 	// fix — 飞行场景边界检测：WorldView.main 只在飞行视图存在。从飞行场景
 	// （WorldView.main != null）切到建造/主菜单（== null）时，清空所有天气系统——
 	// 它们属于旧世界（行星引用可能已失效），残留会导致 HUD 面板/系统列表跨场景乱入
-	// （用户反馈"面板在建造页面都能出现"）。边沿触发：只在 有→无 瞬间清一次。
+	// 。边沿触发：只在 有→无 瞬间清一次。
 	private bool lastInWorld;
 
 	private void CheckSceneBoundary()
@@ -527,7 +527,7 @@ public class TyphoonManager : MonoBehaviour
 			{
 				return 0f;
 			}
-			// 台风风眼内灰度削减（用户：风眼区域灰度剪掉、接近无灰）：
+			// 台风风眼内灰度削减（风眼区域灰度剪掉、接近无灰）：
 			// 玩家在台风风眼（ro < TyphoonEyeR）内 → 画面接近原色（真实风眼晴空无云不灰）。
 			if (bestType == StormType.Typhoon && bestRo < WeatherSystem.TyphoonEyeR(bestCat))
 			{
@@ -543,7 +543,7 @@ public class TyphoonManager : MonoBehaviour
 		}
 	}
 
-	// 沙尘暴能见度因子（用户：能见度，滤镜也同步）：玩家在沙尘暴沙尘层内 →
+	// 沙尘暴能见度因子（能见度，滤镜也同步）：玩家在沙尘暴沙尘层内 →
 	// 后处理加昏黄滤镜（模拟能见度骤降），强度越强（特强沙尘暴 <50m 能见度）滤镜越浓。
 	// 距离中心 2.5Rmax 内线性衰减（沙尘覆盖区）、沙尘层 Htop 内最强之上衰减（沙尘贴地）、
 	// 按 category 放大（浮尘轻、特强重）。SFS 后处理无雾效，用饱和/对比/亮度/B 通道实现。
@@ -731,14 +731,14 @@ public class TyphoonManager : MonoBehaviour
 	// 即"游戏里只能看见这个数"）。雾色：沙尘昏黄 / 阴雨冷灰。SFS 自身无雾效，关时还原。
 	// 近距风暴变灰：风暴占据整个天空时画面变灰。
 	// 全屏灰化大幅减弱（饱和度 0.25→0.55、对比 0.7→0.88、亮度 0.62→0.82）：
-	// 全屏后处理会把龙卷卷尘环/漏斗等附属现象一起拉成灰暗（用户反馈"因灰色滤镜看不见
+	// 全屏后处理会把龙卷卷尘环/漏斗等附属现象一起拉成灰暗（反馈"因灰色滤镜看不见
 	// 龙卷触底"）——主变灰职责交回 sky 穹顶（海平面以上 maxOp 照旧盖到 1），
 	// 地面/飞船区域只轻微压暗，龙卷触底细节保留可见。
 	private void ApplyProximityFX()
 	{
 		float f = ProximityFactor();
 		float dust = DustFactor();   // 沙尘暴能见度滤镜
-		// 龙卷内部能见度骤降（用户要求）：obsc = 玩家在漏斗沙尘区的程度（0-1，
+		// 龙卷内部能见度骤降（设计要求）：obsc = 玩家在漏斗沙尘区的程度（0-1，
 		// CheckDebrisImpacts 逐帧算）。原来只有"近距风暴变灰"，进龙卷反而还看得清；
 		// 现在把它作为最强的滤镜输入 —— 沙褐 + 压暗 + 高对比 = 沙幕糊脸。
 		float obsc = (TyphoonConfig.I.tornadoObscure ? tornadoObscure : 0f);
@@ -765,10 +765,10 @@ public class TyphoonManager : MonoBehaviour
 				return;
 			}
 			Material m = pp.postProcessingMaterial;
-			// 灰度 3 倍（用户要求）：灰化程度×3——f×3 提前到位且最终更灰
+			// 灰度 3 倍（设计要求）：灰化程度×3——f×3 提前到位且最终更灰
 			// （原 f=1 时饱和度 0.55/亮度 0.82，现在 0.15/0.62，接近黑白）。
 			float g = Mathf.Clamp01(f * 3f);
-			// 高度变暗模拟云中（用户：高度 >2000m 颜色逐渐加深加黑，到云中间区域
+			// 高度变暗模拟云中（高度 >2000m 颜色逐渐加深加黑，到云中间区域
 			// 最黑，再灰和黑逐渐褪去）：以最近系统云带为基准——2000m 起线性变暗，
 			// (Hbase+Htop)/2 云中峰值最黑（亮度再降 ~50%）、云顶×1.15 之上完全褪回。
 			double hDark = 0.0;
@@ -821,7 +821,7 @@ public class TyphoonManager : MonoBehaviour
 			{
 			}
 			float g2 = Mathf.Clamp01(g + (float)hDark * 0.6f + obsc * 0.9f + rw * 0.8f);   // 云中/龙卷沙幕/雨包裹再叠灰
-			// 滤镜去绿（用户：太绿了）：原 _Multiplier 三通道统一降亮后 G 相对
+			// 滤镜去绿（太绿了）：原 _Multiplier 三通道统一降亮后 G 相对
 			// 最高（人眼对绿最敏感）→ 画面发绿。沙尘主导时 R 抬 / G 压 / B 大压 → 明确
 			// 黄褐色（沙尘暴昏黄）；饱和度沙尘时保留沙黄色相（0.42 而非台风灰化 0.15）。
 			float dustBlend = Mathf.Max(dust, obsc) / Mathf.Max(g0, 0.01f);
@@ -833,10 +833,10 @@ public class TyphoonManager : MonoBehaviour
 			satTarget = Mathf.Lerp(satTarget, 0.08f, rainBlend * (1f - dustBlend));
 			m.SetFloat(Shader.PropertyToID("_Saturation"), Mathf.Lerp(1f, satTarget, g2));
 			m.SetFloat(Shader.PropertyToID("_Contrast"), Mathf.Lerp(1f, 0.7f, g2));
-			// 云中更暗 + 偏黄（用户：还是不够暗、加入一些黄色——真实风暴云内
+			// 云中更暗 + 偏黄（还是不够暗、加入一些黄色——真实风暴云内
 			// 光线偏黄褐）：亮度再降 0.5→0.7（云中峰值亮度 ~0.19，接近黑）；B 通道压低
 			// （hDark=1 时 B×0.55）→ R/G 相对高、B 低 = 黄褐色调，模拟穿云的光线色温。
-			// 克制 SFS 蓝色静态大气贴图（用户：背景蓝色是游戏自带大气贴图，
+			// 克制 SFS 蓝色静态大气贴图（背景蓝色是游戏自带大气贴图，
 			// 需要其他色克一下）：B 通道除云中外，随灰化 g 也压（g=1 时再 ×0.72）——
 			// 风暴内蓝色天空背景整体被压向暖灰，不再蓝得扎眼。
 			// 沙尘能见度滤镜：沙尘主导时（dustBlend→1）B 通道额外压低 → 昏黄
@@ -979,7 +979,7 @@ public class TyphoonManager : MonoBehaviour
 
 	// ===== — 预生成：进存档/换星球时给当前行星播种（世界一进去就是活的） =====
 	// 世界变化双信号：玩家星球 codeName 变（换星球）或小时级 worldTime 变（重进存档归零）。
-	// 只处理玩家当前行星（用户选定：不全局播种，系统数可控不爆 MaxSystems）。
+	// 只处理玩家当前行星（设计选定：不全局播种，系统数可控不爆 MaxSystems）。
 	private void CheckWorldChange()
 	{
 		try
@@ -1090,7 +1090,7 @@ public class TyphoonManager : MonoBehaviour
 				}
 				Double2 c = s.MergedStormC();
 				Color col = Category.Tint[s.category];
-				// fix3 — 所有风暴轮廓改矩形（用户：所有风暴改矩形）：
+				// fix3 — 所有风暴轮廓改矩形（所有风暴改矩形）：
 				// 核心矩形半边长 = Rmax（边长 2Rmax = 风暴核心直径，与原圆半径直接对应；
 				// 外接圆半径 √2×Rmax ≈ 1.41Rmax，方块比圆多包 41% 角区——要方块就按方块算）。
 				// 矩形 4 角 + 闭合回起点 = 5 顶点；行星局部坐标 ÷1000 直接喂 LineDrawer
@@ -1540,10 +1540,10 @@ public class TyphoonManager : MonoBehaviour
 			Msg("活跃天气系统面板 " + (panelExpanded ? "展开" : "收起") + "（F9）");
 			return;
 		}
-		// 调试按键（F2-F5 风区移动 / Shift+F2 区域黑框）已全部移除（用户要求清理）。
+		// 调试按键（F2-F5 风区移动 / Shift+F2 区域黑框）已全部移除（要求清理）。
 	}
 
-	// silent=true：自然生成调用不弹 Msg（用户：自然生成风暴提示删除；手动保留）。
+	// silent=true：自然生成调用不弹 Msg（自然生成风暴提示删除；手动保留）。
 	// mature=true：手动召唤（指挥中心）直接以成熟期出现（stage=1, energy=80），
 	// 召唤后即可加附属现象/看到自然生成；自然生成保持发展期（realistic）。
 	public WeatherSystem SpawnSystem(StormType type, Location at, double leadMeters, int catBoost, bool silent = false, bool mature = false)
@@ -1563,7 +1563,7 @@ public class TyphoonManager : MonoBehaviour
 			Msg("天气系统已达上限 " + MaxSystems);
 			return null;
 		}
-		// 生成避让（用户：禁止任何风暴生成在已有风暴的区域）：新系统位置
+		// 生成避让（禁止任何风暴生成在已有风暴的区域）：新系统位置
 		// 落在任一现有系统区域（台风=Router、其他=2.4×Rmax 有效区）内则拒绝生成。
 		double newAngle = at.position.AngleRadians + leadMeters / at.planet.Radius;
 		for (int gi = 0; gi < systems.Count; gi++)
@@ -1808,7 +1808,7 @@ public class TyphoonManager : MonoBehaviour
 			return;
 		}
 		// 近距风暴抖动增强：风暴占据整个天空时（ProximityFactor）强度最多 ×4。
-		// 抖动加剧 3 倍（用户要求）：0.045 → 0.135。
+		// 抖动加剧 3 倍（设计要求）：0.045 → 0.135。
 		float num2 = (float)(Math.Min(num / 70.0, 1.4) * 0.135 * TyphoonConfig.I.cameraShakeScale);
 		num2 *= 1f + ProximityFactor() * 3f;
 		try
@@ -1938,7 +1938,7 @@ public class TyphoonManager : MonoBehaviour
 		}
 	else if (kind == 2)
 	{
-		// 下暴宿主白名单（用户：禁用台风/单体/多单体生成下击暴流）
+		// 下暴宿主白名单（禁用台风/单体/多单体生成下击暴流）
 		if (selected.AddDownburst())
 		{
 			Msg("已为 " + WeatherSystem.TypeName(selected.type) + " 添加下击暴流");
@@ -2023,7 +2023,7 @@ public class TyphoonManager : MonoBehaviour
 	// 菜单底部信息 StringBuilder 复用（原每帧多次字符串拼接）。
 	private static readonly StringBuilder s_sb = new StringBuilder(128);
 
-	// UI 中文字体（用户：找 UI 问题——SFS 默认字体 FuturaPTBook SDF 无中文
+	// UI 中文字体（找 UI 问题——SFS 默认字体 FuturaPTBook SDF 无中文
 	// 字形，HUD/菜单全部中文显示方块 □，日志 \u8D28 was not found 刷屏）。运行时从 OS
 	// 加载中文字体（微软雅黑/黑体等），失败回退默认字体（不崩）。static 缓存只建一次。
 	private static Font cnFont;

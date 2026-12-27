@@ -14,7 +14,7 @@ public enum StormType
 	Supercell,    // 超级单体（深厚中气旋）
 	SquallLine,   // 飑线（线状 MCS，弓形+阵风锋）
 	MCS,          // 中尺度对流系统（大尺度，含涡旋）
-	// 沙尘暴独立天气系统（用户：沙尘暴应该是独立的天气系统才对）：
+	// 沙尘暴独立天气系统（沙尘暴应该是独立的天气系统才对）：
 	// 不依赖雷暴——蒙古气旋/冷锋驱动的干旱区沙尘暴是独立事件。沙漠地形自然生成，
 	// 无降雨无闪电（干燥系统），沙尘层贴地 + 强水平风，可挂阵风锋（Haboob 沙墙前沿）。
 	DustStorm,    // 沙尘暴（干旱区强风卷沙，沙墙推进）
@@ -84,7 +84,7 @@ public class WeatherSystem
 		public double gustFront;   // 阵风锋/出流强度 0-1
 		public bool tornadoHost;   // 成熟期可产生龙卷（超级单体/飑线/MCS）
 		public int defaultCat;     // 默认强度级 0-6
-		// 等级上限科学性（用户：似乎所有天气系统都能到最高等级）：maxCat 按类型
+		// 等级上限科学性（似乎所有天气系统都能到最高等级）：maxCat 按类型
 		// 差异化——台风 6（Category 0-6 恰好=萨菲尔全表 TD/TS/CAT-1~5）、沙尘暴 4（GB/T
 		// 国标 5 档）、超单/飑线/MCS 4（组织化描述无统一 6 级）、多单体 2、普通单体 1
 		// （现实无等级概念，永不升级）。naturalUpTimeSec：升 1 级需要的游戏秒（×cL 大气
@@ -161,11 +161,11 @@ public class WeatherSystem
 			tornadoHost = true, defaultCat = 4, maxCat = 4, naturalUpTimeSec = 0,
 			desc = "MCS：大尺度，含弓形飑线+多涡旋"
 		},   // maxCat 4
-		// 沙尘暴（独立天气系统，用户：沙尘暴应该是独立系统才对）：蒙古气旋/冷锋
+		// 沙尘暴（独立天气系统，沙尘暴应该是独立系统才对）：蒙古气旋/冷锋
 		// 驱动的干旱区沙尘暴（2021 亚洲大范围沙尘暴等）不依赖雷暴。参数基于气象调研：
 		// 局地 Haboob 10-100km、大尺度 100-1000km；沙尘顶 1-5km、强水平风 20-40 m/s、
 		// 贴地沙层（无云底概念）、可带弱涡旋（蒙古气旋）。无降雨/闪电/龙卷。
-		// 尺度 0.02→0.006（用户：沙尘暴似乎太大）：原 38km 贴地低层铺天盖地，
+		// 尺度 0.02→0.006（沙尘暴似乎太大）：原 38km 贴地低层铺天盖地，
 		// 砍到 ~11.5km（介于 MCS 8.4km 与台风 15km 之间，符合常见 Haboob 规模）。
 		// htopFrac 0.08→0.04（现实性审计）：原 8km 云顶远超自身调研的"沙尘顶 1-5km"
 		// （8km 已是深对流砧云高度，沙尘无法被带到那里）→ 4km 现实上限。
@@ -368,7 +368,7 @@ public class WeatherSystem
 
 	// 等级名按类型：台风用萨菲尔辛普森（TD/TS/CAT-1~5），
 	// 其余系统用通用强度档（解决"单体现 CAT-2"这类台风等级错配）。
-	// 沙尘暴用气象标准分级（用户：沙尘暴也是有强度的）——
+	// 沙尘暴用气象标准分级（沙尘暴也是有强度的）——
 	// GB/T 20480-2017 沙尘暴等级（按水平能见度）：浮尘(<10km)/扬沙(<10km 尘粒)/
 	// 沙尘暴(<1km)/强沙尘暴(<500m)/特强沙尘暴(<50m)。映射 category 0-6。
 	public static string StrengthName(StormType t, int cat)
@@ -541,7 +541,7 @@ public class WeatherSystem
 	public double drift = 9.0;        // 移动速度（m/s，沿经度方向）
 	public double driftAngle;         // 移动方向（弧度，相对经度切线；缓慢随机旋转模拟路径）
 	public double moveSpeed;          // 风暴实际移动速度（drift × 移速摆动因子，Advance 每帧更新；粒子跟随 CenterVelocity 用它，与风暴中心严格一致）
-	// 行星大气分级（用户：金星/木星/土星/海王星特有风暴环境）：
+	// 行星大气分级（金星/木星/土星/海王星特有风暴环境）：
 	// atmoClass 0=地球类（大气 <70km，SFS Terra 基准）、1=厚大气金星类（70-120km）、
 	// 2=巨行星类（>120km，木/土/海王星 mod）。按大气高度自动分级，任何行星 mod 生效，
 	// 不硬编码行星名。分级系数见 Configure。
@@ -574,17 +574,17 @@ public class WeatherSystem
 	public double ewrcT = -1.0;       // 1 不激活；0→1 一个置换周期（3 分钟游戏，帧化 ≥30 帧现实）
 	private double ewrcCooldown;      // 置换后冷却（防频繁）
 
-	// 能量制生命周期（用户：不写死寿命，改能量制）：energy 0-100 取代固定
+	// 能量制生命周期（不写死寿命，改能量制）：energy 0-100 取代固定
 	// lifetime，stage 由能量驱动。发展 55→80 → 成熟 80 高位缓慢下降 → 能量 <30 进入
 	// 消散 → 快速崩溃归零 → dissolving 60 帧渐隐 → active=false。地形输入因子天然
 	// 实现真实气象（台风海上持久、登陆/沙漠水汽切断快速枯竭），HUD 显示能量百分比
 	// 让生命周期永远可感知——任何时间倍率都能看到消散。
 	public double energy;
 
-	// 海温场（用户：冷水会冷死台风；先全面采样海陆分布，再按一套种子生成海温）：
+	// 海温场（冷水会冷死台风；先全面采样海陆分布，再按一套种子生成海温）：
 	// 行星海温场 per-planet 一次性生成缓存（360° 每 1° 采样海陆 + 种子低频正弦平滑）。
 	// 台风能量制海上按 SST 调制（暖水增强 / 冷水枯竭），HUD 显示海温。
-	// 冷尾流（用户：台风挖冷水——强风埃克曼抽吸把深层冷水翻上来，暖水层）：
+	// 冷尾流（台风挖冷水——强风埃克曼抽吸把深层冷水翻上来，暖水层）：
 	// 海温场动态化——台风中心海域 SST 随停留时间下降（挖冷），受暖水层（混合层）深度
 	// 限制（挖穿无冷水可挖），挖冷后能量输入降 → 台风自我削弱（负反馈）；海温缓慢
 	// 恢复（sstOrig 为恢复目标）。
@@ -594,7 +594,7 @@ public class WeatherSystem
 	private static readonly Dictionary<Planet, float[]> sstOrigCache = new Dictionary<Planet, float[]>();   // 原始场（恢复目标）
 	private static readonly Dictionary<Planet, float[]> landCache = new Dictionary<Planet, float[]>();
 
-	// 消散渐隐兜底（用户：时间加速 2500 万倍也看不到消散，等一两分钟风暴在面板
+	// 消散渐隐兜底（时间加速 2500 万倍也看不到消散，等一两分钟风暴在面板
 	// 上直接消失）：Manager 每帧推进 dt = 世界时间差（ 钳 30s/帧，覆盖 2000x 内
 	// 同步）——2500 万倍下短寿命系统（单体 2100s）寿命被压成 70 帧 = 1.17s 现实，消散期
 	// （dissolveTime 210s）只剩 7 帧 = 0.12s 现实渐隐，"啪"一下消失。修复：寿命到点后
@@ -627,7 +627,7 @@ public class WeatherSystem
 	}
 
 	// 附属现象：龙卷（宿主成熟期产生，漏斗形渲染）与下击暴流（局部下沉+辐散）。
-	// 附属现象多实例（用户：随机合适位置生成 + 数量限制解除）：龙卷/下暴从单标量
+	// 附属现象多实例（随机合适位置生成 + 数量限制解除）：龙卷/下暴从单标量
 	// 改为 List<FxInst>，每个实例独立切向偏移（sOff，Rmax 单位，沿 s 轴）、强度、形成相位、
 	// 消散标志、manual（手动常驻）。标量字段保留兼容（表示"至少有一个"）。
 	public class FxInst
@@ -686,7 +686,7 @@ public class WeatherSystem
 	private double landWindK = 1.0;
 
 	// ===== 风暴卷起的障碍物（树木 / 石头）：被风刮起 → 飞行翻滚 → 可撞击火箭 =====
-	// 用户点出的机制：游戏自带"火箭被撞即毁"（DestructionReason.RocketCollision +
+	// 机制：游戏自带"火箭被撞即毁"（DestructionReason.RocketCollision +
 	// TerrainCollision），只要风暴能把地面物体刮起来，撞击后的解体和失败菜单全由游戏
 	// 原生处理。游戏里没有原生树/石对象（只有职业树的 UI），所以由本 mod 造：
 	// 自研质点模拟（重力 + 气动阻力 + 风暴风场）+ 复用渲染层画 quad，不碰 Unity 物理层
@@ -819,18 +819,18 @@ public class WeatherSystem
 	public double vmaxBase;
 	public int mergeCount;
 
-	// 强度平滑过渡（用户：强度切换搞粒子过渡）：F8/自然升级设置 vmaxTarget，
+	// 强度平滑过渡（强度切换搞粒子过渡）：F8/自然升级设置 vmaxTarget，
 	// 实际风场/渲染用 vmaxDisplay 每帧向 target 逼近（~3 秒）——切强度风场平滑爬升不跳变。
 	public double vmaxDisplay;
 	public double vmaxTarget;
 	public double vmaxTargetBase;   // 当前 category 档位基准（SetCategory 更新，能量驱动风速用）
 	public double wmaxDisplay;
-	// 自然发展强度进度（用户：所有系统自然发展强度也需进度条、满了到下一等级）：
+	// 自然发展强度进度（所有系统自然发展强度也需进度条、满了到下一等级）：
 	// 成熟期自然累积，满 Spec.naturalUpTimeSec 后 category+1（钳 maxCat）并重算目标强度。
 	// naturalUpTime 字段已删（升级节奏入 Spec：台风 12h/飑线 3.6h/沙尘暴 4.8h/级，
 	// ×cL 大气分级——原恒 300s 与寿命现实化比例荒谬）。
 	public double naturalProgress;      // 0~1 进度条
-	// 系统类型转变（用户：系统可能向另一个系统转变，粒子过渡动画原基础上转变）：
+	// 系统类型转变（系统可能向另一个系统转变，粒子过渡动画原基础上转变）：
 	// transitionAnimT 0→1（3 秒），渲染端云 alpha 淡出淡入过渡；完成后 type=transitionTo。
 	public StormType transitionTo;
 	public double transitionAnimT = -1.0;
@@ -871,7 +871,7 @@ public class WeatherSystem
 	public bool splitSpawned;              // 超级单体 RM/LM 分裂：已触发
 	public double cyclicTornadoClock;      // 循环式龙卷节拍（游戏秒）
 
-	// 消散渐隐因子（用户：粒子消失可能是消散机制问题）：原消散期（stage=2）粒子
+	// 消散渐隐因子（粒子消失可能是消散机制问题）：原消散期（stage=2）粒子
 	// alpha 完全不感知 stage/intensity——只有风场变弱（vmaxDisplay 降），寿命到头瞬间
 	// active=false 整系统 Clear 销毁 = 无渐隐的"啪"消失。改为寿命尾段（dissolveTime 内）
 	// 线性淡出 1→0，渲染端乘到粒子/雨/附属 alpha → 消散有完整渐隐动画。
@@ -984,7 +984,7 @@ public class WeatherSystem
 	}
 
 	// 11 区索引（按 sR 分段，与 StormRenderer.windZoneNames 对应）。
-	// 分段重排（用户确认 11 区是否覆盖整个台风——旧分段只到 ±2.2Rmax 而风场
+	// 分段重排（核对 11 区是否覆盖整个台风——旧分段只到 ±2.2Rmax 而风场
 	// 实际延伸到 ±9Rmax(Router)，且峰 |sR|=1.0 落在“较强”区不在“强·眼壁”区，调错区）：
 	// 峰位归位到“强·眼壁”（0.7-1.2 含峰 1.0）、最外区 0/10 盖住 Router 尾巴（±3Rmax 外）。
 	// 0:(≤−3.0) 1:(−3.0,−2.2] 2:(−2.2,−1.6] 3:(−1.6,−1.2] 4:(−1.2,−0.7](强眼壁·含峰)
@@ -1245,7 +1245,7 @@ public class WeatherSystem
 		if (Spec[(int)type].tornadoHost)
 		{
 			FxInst fx = new FxInst();
-			// 强度跟母体（用户：龙卷/下击暴流根据母体强度确定强度）：
+			// 强度跟母体（龙卷/下击暴流根据母体强度确定强度）：
 			// strength = 0.5 + category/6（cat3=1.0 基准），取代原 tornadoLevel/3.0。
 			fx.strength = 0.5 + category / 6.0;
 			fx.phase = 0.0;                     // 从零开始形成动画
@@ -1264,7 +1264,7 @@ public class WeatherSystem
 		return false;
 	}
 
-	// 下暴宿主白名单（用户：禁用台风/单体/多单体生成下击暴流——现实下暴主要
+	// 下暴宿主白名单（禁用台风/单体/多单体生成下击暴流——现实下暴主要
 	// 与超级单体/飑线/弓形回波/MCS 相关）：仅 Supercell/SquallLine/MCS 可产下击暴流。
 	public bool CanDownburst()
 	{
@@ -1490,7 +1490,7 @@ public class WeatherSystem
 		// 越限——god mode 实验自由，HUD 标 ⚠超限）。limitMaxCategory 关 = chaos 全 6 级。
 		int initMax = TyphoonConfig.I.limitMaxCategory ? Math.Max(1, Math.Min(6, spec.maxCat)) : 6;
 		category = Math.Min(Category.Clamp(spec.defaultCat + catBoost), initMax);
-		// 尺寸按现实 ×30%（用户：所有天气现象长宽度按现实 30%，忽略地表是现实 5%，
+		// 尺寸按现实 ×30%（所有天气现象长宽度按现实 30%，忽略地表是现实 5%，
 		// 压迫感十足）：原 Rmax=行星半径×rmaxFrac 在 5% 行星上把台风缩成 2.4km 没压迫感。
 		// 改 Rmax = 6371km×rmaxFrac×0.3（现实核心半径×30%，无视行星大小）；钳 [100m, 0.3×行星半径]。
 		// Rmax 赋值移至 atmoClass 分级系数（cR）声明之后（见下方）。
@@ -1505,7 +1505,7 @@ public class WeatherSystem
 		// 0 地球类（<70km）现状；1 厚大气金星类（70-120km）：硫酸云超自转 → 云顶/尺度×1.5、
 		// 风速×1.3、移速×2、寿命×3；2 巨行星类（>120km）：大红斑/大白斑/大暗斑 →
 		// 云顶×2.5、尺度×2、风速×1.6、移速×6（海王星太阳系最快纬向风）、寿命×30
-		// （台风 3 天 → 90 天，超长但非永久——用户反对 0=持续）、反气旋 rotate×1.5。
+		// （台风 3 天 → 90 天，超长但非永久——0=持续被弃用）、反气旋 rotate×1.5。
 		atmoClass = atmTop > 120000.0 ? 2 : ((atmTop > 70000.0) ? 1 : 0);
 		double cH = (atmoClass == 2) ? 2.5 : ((atmoClass == 1) ? 1.5 : 1.0);
 		double cR = (atmoClass == 2) ? 2.0 : ((atmoClass == 1) ? 1.5 : 1.0);
@@ -1551,7 +1551,7 @@ public class WeatherSystem
 			Rmax = maxR;
 		}
 		Router = Rmax * 9.0;
-		// 台风强度分级修正（用户：连热带低压都 11 级风）：原通用公式 0.5+cat/6
+		// 台风强度分级修正（连热带低压都 11 级风）：原通用公式 0.5+cat/6
 		// 在 cat=0(TD) 时给 62×0.5=31 m/s（11 级）离谱。台风用真实分级曲线。
 		// （终审🟡-1）— 台风 catF 统一用 Category.PeakWind 萨菲尔表（与 SetCategory
 		// 单一口径，"三套口径根治"只改了 SetCategory 漏了 Configure——原中国标准
@@ -1588,11 +1588,11 @@ public class WeatherSystem
 		energy = 55.0;
 		stage = 0;
 		intensity = 0.4;
-		// 发展阶段 60-120s 随机（用户：发展太慢——原发展期 = 寿命 25%，单体
+		// 发展阶段 60-120s 随机（发展太慢——原发展期 = 寿命 25%，单体
 		// ~9 分钟太久）；消散期 = 寿命后 10%（最小 30s）。
 		// developTime/dissolveTime 死字段赋值已删（ 消散窗口现实化是
 		// lifetime 时间制时代的机制， 能量制已由 stage==2 帧化 + dissolveRate 接管；
-		// 5 分钟窗口兜底随字段退役——用户：这些保留也可以去了）。
+		// 5 分钟窗口兜底随字段退役——这些保留也可以去了）。
 		// drift 按 SFS 行星尺度换算（×0.35）：原现实速度 9-20 m/s 在 5% 大小行星上
 		// 绕行星快 20 倍，龙卷/风暴视觉移动过快。换算后超单 3.7-5.8 m/s、台风 5-7 m/s，
 		// 接近真实龙卷平移（4.5-9 m/s）在 SFS 上的观感。
@@ -1834,7 +1834,7 @@ public class WeatherSystem
 		// 附属现象合并：同类（龙卷×龙卷 / 下暴×下暴）sOff 间距 < 0.4Rmax → 大吞小
 		// （保留强度大者，位置取强度加权中点；被吞者直接移除——与天气系统合并同风格）。
 		MergeFx();
-		// 消散窗口帧化（用户：任何时间倍率都看不到"消散"，等一两分钟风暴在面板
+		// 消散窗口帧化（任何时间倍率都看不到"消散"，等一两分钟风暴在面板
 		// 上直接消失）：时间加速下 dt 钳 30s/帧（）会把消散压成零点几秒。
 		// 能量制：stage==2（消散崩溃）时钳 0.5s/帧，能量归零过程可视化
 		// （DissolveFade = energy/30 线性淡出，防大 dt 一次归零跳过渐隐）。
@@ -1858,7 +1858,7 @@ public class WeatherSystem
 		{
 			lastLandCheck = age;
 			// 地形类型统一判定（TerrainAt 内部：高度场分海陆 + 纹理色细分沙漠/绿地/冰/岩）
-			// 地形检测对所有风暴生效（用户：地形对所有风暴生效）：terrainKind/overLand
+			// 地形检测对所有风暴生效（地形对所有风暴生效）：terrainKind/overLand
 			// 全系统更新（HUD 全风暴显示地形）；登陆加速老化仍为台风专属（雷暴无"登陆"概念）。
 			terrainKind = TerrainAt(StormCenterPos());
 			if (terrainKind != TerrainKind.Ocean)
@@ -1913,7 +1913,7 @@ public class WeatherSystem
 			}
 		}
 		// 合并动画由 TyphoonManager.AdvanceMerges 按真实阶段帧化推进（此处不再写死 12s）。
-		// 能量制生命周期（用户：不写死寿命，改能量制——任何倍率都要能看到消散）：
+		// 能量制生命周期（不写死寿命，改能量制——任何倍率都要能看到消散）：
 		// energy 0-100 取代固定 lifetime，stage 由能量驱动。发展 55→80（~2.5 分钟游戏）→
 		// 成熟 80 高位缓慢下降 → 能量 <30 进入消散 → 快速崩溃归零 → dissolving 60 帧渐隐
 		// → active=false。地形输入因子天然实现真实气象：台风海上持久（terrainE=1.0）、
@@ -1930,7 +1930,7 @@ public class WeatherSystem
 		// 审查二轮：沙尘暴离开沙漠 → 0.35（无沙源衰竭，~42min 耗尽；不触发硬
 		// 失败 → F6 海上召唤不消失，保留玩家自由）。顺带修掉 🟢-15"出海反而活更久"。
 		else if (type == StormType.DustStorm || type == StormType.DustDevil) terrainE = 0.35;
-		// 台风海上按海温调制（用户：冷水会冷死台风——气象铁律，SST 掉 1-2°C
+		// 台风海上按海温调制（冷水会冷死台风——气象铁律，SST 掉 1-2°C
 		// 强度骤降）：海上 terrainE=1.0 基础上 × 海温因子 sstF——暖水（≥28°C）1.15 增强、
 		// 临界 26.5°C ≈1.0、24°C 0.65、22°C 0.4、≤20°C 0.15（冷水：能量输入骤降 →
 		// 净耗散暴增 → 快速枯竭消散）。海温场 per-planet 一次性采样生成，索引零开销。
@@ -1988,7 +1988,7 @@ public class WeatherSystem
 		// 下限 0.00002→0.000002：巨行星台风 5 天×30 = 0.0000039/s，旧下限钳成 29 天
 		netPerSec = Math.Max(netPerSec / cLnow, 0.000002);
 
-		// 修复 stage 边界振荡（用户：79↔80% 反复发展、成熟横跳）：原 stage 每帧
+		// 修复 stage 边界振荡（79↔80% 反复发展、成熟横跳）：原 stage 每帧
 		// 由 energy 瞬时值**无迟滞**推断（energy>=80→1、否则→0）——成熟期任何让能量跌破
 		// 80 的事件（EWRC 置换能量降、冷水区 netPerSec 大、时间加速单帧大跳）都被踢回发展
 		// 段，发展段再涨回 80 → 无限循环。改**单向推进**（气象正确：真实台风生命周期单向
@@ -2021,7 +2021,7 @@ public class WeatherSystem
 			}
 			else
 			{
-				// 发展速率现实化（用户：发展期交给时间加速）：原恒 0.167/s
+				// 发展速率现实化（发展期交给时间加速）：原恒 0.167/s
 				// （2.5 分钟成型—— 游戏化快进），改按类型现实发展时长（台风 2.5 天
 				// 游戏才成熟，加速等）；×envF 环境因子保留（暖海快/冷水慢/硬失败判死）。
 				energy = Math.Min(100.0, energy + developRate * envF * effDt);
@@ -2072,7 +2072,7 @@ public class WeatherSystem
 			{
 				ewrcT = -1.0;   // 登陆取消置换（防"置换反弹"对抗登陆摩擦，整合复查确认）
 			}
-			// EWRC 置换过程帧化（用户：时间加速下是否可控）：原 effDt/180
+			// EWRC 置换过程帧化（时间加速下是否可控）：原 effDt/180
 			// 是游戏时间——加速 100x 时 3 分钟置换被压成 ~2 帧（0.03s 现实），"先弱
 			// 后强、眼先糊后清"肉眼不可见（与 消散同样的问题）。帧化：每帧
 			// 最多推进 6 游戏秒 → 置换恒 ≥30 帧（~0.5s 现实），任何倍率都能看到完整
@@ -2265,13 +2265,13 @@ public class WeatherSystem
 		TypeSpec spec = Spec[(int)type];
 		if (stage == 1)
 		{
-			// 自然发展强度进度（用户：自然发展强度也需进度条、满了到下一等级）：
+			// 自然发展强度进度（自然发展强度也需进度条、满了到下一等级）：
 			// 成熟期自然累积 naturalUpTime（~5 分钟），满 → 下一等级（钳 6）→ 目标强度
 			// 平滑过渡（粒子过渡动画）；手动 F8 切档时 naturalProgress 由 Manager 重置。
-			// 满级钳制（用户：达到最高等级后进度条还在动，1000%都可以）：
+			// 满级钳制（达到最高等级后进度条还在动，1000%都可以）：
 			// category=6 时不再累积，进度条停满 100%（原条件 category<6 才重置，满级后
 			// naturalProgress 继续涨 → HUD 显示 1000%+）。
-			// 等级上限科学性（用户：所有天气系统都能到最高等级不科学）：判据
+			// 等级上限科学性（所有天气系统都能到最高等级不科学）：判据
 			// category<6 → category<maxCat（台风 6 萨菲尔全表/沙尘暴 4 国标/超单飑线 MCS 4/
 			// 多单体 2/单体 1 永不升级）；升级节奏用 Spec.naturalUpTimeSec 现实值（升 1 档
 			// = 成熟期寿命 10-20%，×cL 大气分级与寿命同比例——巨行星 12h→15 天）。F8 超限
@@ -2297,7 +2297,7 @@ public class WeatherSystem
 			{
 				naturalProgress = Math.Min(naturalProgress, 1.0);
 			}
-			// 自然类型转变（用户：系统可能向另一个系统转变）：成熟期低概率向
+			// 自然类型转变（系统可能向另一个系统转变）：成熟期低概率向
 			// 更强相关类型转变（单体→多单体→超级单体→MCS、飑线→MCS），台风不转；
 			// 3 秒粒子过渡动画（渲染端云淡出淡入），完成后按新类型重配尺度。
 			// 沙尘暴不参与类型转变（干燥系统，不会变成雷暴）
@@ -2678,7 +2678,7 @@ public class WeatherSystem
 		return TerrainAt(planet, globalPos);
 	}
 
-	// 行星海温场（用户：冷水会冷死台风；先全面采样海陆分布，再按一套种子生成海温）：
+	// 行星海温场（冷水会冷死台风；先全面采样海陆分布，再按一套种子生成海温）：
 	// per-planet 一次性生成缓存。沿圆周每 1° 采样 GetTerrainHeightAtAngle（360 次，生成时
 	// 卡顿可接受，此后零成本索引），陆地标记；海温 = 基础值（按 atmoClass）+ 种子低频正弦
 	// 叠加（确定性：同一行星恒同场，平滑无锯齿）。SFS 2D 行星无纬度，海温场即角度函数。
@@ -2773,7 +2773,7 @@ public class WeatherSystem
 		}
 		int bias = (drift >= 6.0) ? 1 : 0;   // 审查🟡-5：快速台风（drift≥6 m/s）冷尾迹偏路径右侧（近惯性混合），慢速挖中心（Ekman 泵主导）；SFS 2D 无科氏力，此为游戏化偏移
 		cIdx = (cIdx + bias + 360) % 360;
-		// 搅动强度与台风强度关系校准（用户：这块没搜——Nature 2025 原文：
+		// 搅动强度与台风强度关系校准（这块没搜——Nature 2025 原文：
 		// 风应力对风速呈二次方依赖（quadratic dependence），垂直混合/埃克曼抽吸由
 		// 风应力驱动 → 冷却速率按 vmax² 缩放而非线性）。
 		// （终审🟡-3/13）— 冷尾流恢复与挖深校准（Dare & McBride 2011：冷尾流
@@ -3082,7 +3082,7 @@ public class WeatherSystem
 			return;
 		}
 		double num = Math.Abs(s);
-		// 风暴范围外无风（用户：不在风暴范围仍有风影响，所有风暴都是）：
+		// 风暴范围外无风（不在风暴范围仍有风影响，所有风暴都是）：
 		// 原边界 Router×2.4（21.6Rmax）太远、edge 基准 Router(9Rmax) 使风暴外仍有
 		// 明显风。收紧：采样边界 6Rmax、edge 基准 2.5Rmax（2.5Rmax 处 37%、5Rmax 处
 		// ~1.8%）——视觉云团（Rmax×2-3）之外风迅速消失。
@@ -3170,7 +3170,7 @@ public class WeatherSystem
 		}
 
 		// 龙卷核心通用环流让位：通用旋转环流（行星切向）在中心两侧方向相反，
-		// 叠加到龙卷向心风后 HUD 水平风左右不对称（用户实测左 40+ 右 10+）。龙卷核心内
+		// 叠加到龙卷向心风后 HUD 水平风左右不对称（实测左 40+ 右 10+）。龙卷核心内
 		// 压制通用 u（rotCore 范围内 0 → 外圈恢复），让龙卷自身风场主导、左右对称。
 		// 多实例：所有龙卷核心都让位（取最严）。
 		double torMask = 1.0;
@@ -3196,17 +3196,17 @@ public class WeatherSystem
 		// 通用切向轮廓（台风/单体/多单体/超级单体/MCS）
 		// 回退远古版风力轮廓（ 反编译确认）。
 		// 补齐远古版缺失项（阵风/drift/outflow）。
-		// 对称眼壁双峰（用户明确要的分布：弱-较弱-中-较强-强(眼壁)-弱(风眼)-强(眼壁)
+		// 对称眼壁双峰（目标分布：弱-较弱-中-较强-强(眼壁)-弱(风眼)-强(眼壁)
 		// 较强-中-较弱-弱 —— 真实台风结构！-73 的非对称单峰理解错了，改回对称）：
 		// sR=0 风眼弱 0.2、|sR|=0.5 中 0.5、|sR|=1 双侧眼壁峰 1.0、|sR|>1 外围衰减到 0.2。
 		double sR = sWind / Rmax;   // 偏移功能保留（默认 off=0 即对称双峰）
 		double aR = Math.Abs(sR);
-		// 风圈概念（用户：搞 7/10/12 级风圈，7 级往外线性过渡至边缘 + 突发性
+		// 风圈概念（搞 7/10/12 级风圈，7 级往外线性过渡至边缘 + 突发性
 		// 高一两级的大风）：num6 = BaseProfile × 11 区系数；若在 7 级风圈（13.9 m/s）之外，
 		// 从 7 级值线性过渡到 Router 边缘归 0（替换原恒定 0.2 尾巴）。
 		double num6 = BaseProfile(aR);
 		num6 *= StormRenderer.windZoneGain[WindZoneIndex(sR)];
-		// 台风眼壁峰对齐 TyphoonEyeR（用户：台风眼存在于每个等级 + 眼壁不猛）：
+		// 台风眼壁峰对齐 TyphoonEyeR（台风眼存在于每个等级 + 眼壁不猛）：
 		// 视觉眼壁在 eyeR（0.22~0.40R），但 BaseProfile 风峰在 1.0R——风最猛处离视觉眼壁
 		// 差 2-4 倍，玩家看到"眼壁不是最猛、外围才狂风"。重映射（仅台风，eyeR>0 即 cat≥2）：
 		// 风眼(≤eyeR)压静 0.06 → 眼壁(eyeR) 峰 1.0 → 眼壁外过渡 0.5 → 外围衰减；
@@ -3236,7 +3236,7 @@ public class WeatherSystem
 			double tLin = Clamp01((aR - circle7) / Math.Max(Router / Rmax - circle7, 0.01));
 			num6 = want7 * (1.0 - tLin);
 		}
-		// 风圈保底（用户确认：max 下限兜底 + 跳过风眼）：风眼外每个半径至少
+		// 风圈保底（已确认max 下限兜底 + 跳过风眼）：风眼外每个半径至少
 		// 达到对应风圈等级——12级圈内≥32.7、10级圈内≥24.5、7级圈内≥13.9、7级圈外线性到 0；
 		// 与 11 区分布取 max（系数调低时风圈兜住下限、调高则按系数走）。风圈半径全用 baseOnly
 		// （纯基础分布稳定骨架）；保底钳制不超 Vmax×intensity×0.9。
@@ -3288,7 +3288,7 @@ public class WeatherSystem
 		// 旋转分量（超级单体中气旋）
 		if (spec.rotate > 0.05)
 		{
-			// 旋转分量不再中心爆炸（用户：方形框任何边缘都没有最大风力，
+			// 旋转分量不再中心爆炸（方形框任何边缘都没有最大风力，
 			// 方形中心风力才最大）：原 rot=1/max(ro,0.3) 在 ro=0 时 3.3 倍，把总风峰
 			// 拉回中心，与黑框（半长 Rmax = ro=1 风峰）不符。改 rot 随 num6 轮廓
 			// （0.4 中心保底 + 0.6×num6，ro=1 峰 1.0）→ 总风峰回到框边（ro=1）。
@@ -3307,11 +3307,11 @@ public class WeatherSystem
 		{
 			u += drift * edge * (0.35 + 0.65 * Math.Exp(0.0 - Pow2((ro - 1.0) / 1.2))) * hDecay;
 		}
-		// 突发性大风（用户：7 级往外线性过渡 + 突发性高一两级的大风）：
+		// 突发性大风（7 级往外线性过渡 + 突发性高一两级的大风）：
 		// 7 级风圈外的过渡区叠加随机短脉冲——约每 2.5-4 秒一次、持续 ~1.2 秒、瞬时
 		// 风速 +8~12 m/s（高 1-2 级：7级→8-9级、10级→11-12级），位置相关相位保证
 		// 不同地点不同时爆发（模拟真实台风外围的阵风锋/飑线突风）。edge 沿边缘衰减。
-		// 严格限于风暴内部（用户：突发大风机制必须严格限风暴内部、判定线边缘
+		// 严格限于风暴内部（突发大风机制必须严格限风暴内部、判定线边缘
 		// 向中心部近 100m）：原上限 Router(9Rmax) 太宽（风暴外也触发）→ 改为风暴判定边缘
 		// Rmax×2.5（与 主风场 edge 基准一致）再向中心内缩 100m——突发风只在
 		// [7级圈, 边缘−100m] 带内爆发，边缘外 100m 内与风暴外一律不触发。
@@ -3323,7 +3323,7 @@ public class WeatherSystem
 			u += burst * pulse * edge * num4 * (0.5 + 0.5 * hDecay);
 		}
 		// ② PerlinNoise 湍流阵风（ 原样，gustAmplitude=0.35）：风场不呆板、有阵风起伏。
-		// 严格限风暴内部（用户：跟突发大风一样的判定）：边缘判定 Rmax×2.5 向中心
+		// 严格限风暴内部（跟突发大风一样的判定）：边缘判定 Rmax×2.5 向中心
 		// 内缩 100m——风暴边缘外 100m 与风暴外一律无湍流阵风（原只在采样边界 6Rmax 内）。
 		double gustAmplitude = TyphoonConfig.I.gustAmplitude;
 		if (gustAmplitude > 0.0001 && aR * Rmax < Rmax * 2.5 - 100.0)
@@ -3334,7 +3334,7 @@ public class WeatherSystem
 			double num14 = (double)Mathf.PerlinNoise(num11 + 37.13f, num12 + 11.71f) * 2.0 - 1.0;
 			double num15 = (double)Mathf.PerlinNoise(num11 * 3.7f + 5.5f, num12 * 3.1f) * 2.0 - 1.0;
 			double num16 = edge * (0.35 + 0.65 * hDecay);
-			// 波动下波动低（用户：参考值附近上下波动、下波动幅度低——持续风稳、
+			// 波动下波动低（参考值附近上下波动、下波动幅度低——持续风稳、
 			// 阵风只在上方增强）：turb = gustAmplitude×(0.45+0.5×noise)，noise∈[−1.1,1.1]
 			// → turb ∈ [−0.035, +0.35]（下波动仅 −3.5%、上方阵风 +35%，参考值为中心）。
 			double turb = gustAmplitude * (0.45 + 0.5 * (num13 * 0.8 + num15 * 0.3));
@@ -3350,7 +3350,7 @@ public class WeatherSystem
 		if (type == StormType.Typhoon)
 		{
 			vertShape = Math.Exp(0.0 - Pow2((ro - 1.0) / 0.42)) - 0.55 * Math.Exp(0.0 - Pow2(ro / 0.55)) - 0.22 * Math.Exp(0.0 - Pow2((ro - 2.8) / 1.2));
-			// 垂直分量跟随水平非对称（用户：风的分布"强-弱-强"双峰不对——
+			// 垂直分量跟随水平非对称（风的分布"强-弱-强"双峰不对——
 			// 元凶是眼壁模型用对称 ro，−s 侧眼壁被垂直上升拉回强风，破坏"一边缘最大
 			// 一边缘最小"）：×（0.35+0.65×num6）——+s 侧眼壁垂直强、−s 侧眼壁垂直弱，
 			// 总风回归单峰非对称（穿台风：+s 眼壁峰 → 眼内弱 → −s 侧整体弱）。

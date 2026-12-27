@@ -349,7 +349,7 @@ float mwe_shapeField(float2 q){   // q = 归一化平面坐标（除以 uR 前�
               *smoothstep(-1.35,-0.95,q.x)*(1.0-smoothstep(0.15,0.55,q.x))*0.95;
     // 致密涡核（逗号头部，真实图里是清晰亮白小涡）
     float core=exp(-pow(r/0.24,2.0))*(0.90+0.30*n);
-    // 干舌已移除（用户"不加干舌呢？"）：实测楔形干舌把 cap 切成空心 C 弧，反而毁掉单臂逗号；
+    // 干舌已移除：实测楔形干舌把 cap 切成空心 C 弧，反而毁掉单臂逗号；
     // 逗号形改由「严格单臂 + 亮涡核 + 西南长尾 + 云罩偏心」自然形成。
     float cells=smoothstep(0.52,0.76,mwe_fbm(float3(q*6.5,4.0+t*0.40),3))*(1.0-smoothstep(0.86,1.28,rrW))*0.35;
     float body=cap*(0.42+0.10*n2)+arm*armEnv*(0.95+0.15*n)+tail;

@@ -6,7 +6,7 @@ namespace MultiWeatherEngine;
 // 用 Unity 原生 AudioSource + AudioClip.Create 合成波形：
 // 风声 = 布朗噪声（积分白噪声，低频强）2s 循环 + 0.3Hz 呼吸起伏
 // 雷声 = 白噪声 × 指数衰减包络 + 70Hz 低频轰 + 两次延迟回响脉冲（一次性触发）
-// fix — 删雨声（用户：现实中不要似乎也行）；响度提升（布朗噪声 RMS 低听感轻，
+// fix — 删雨声（现实中不要似乎也行）；响度提升（布朗噪声 RMS 低听感轻，
 // Normalize 峰值 1.2 + 整体 ×1.25 增益）；首次有声打印日志便于诊断音量链路。
 // 音量由 TyphoonManager.UpdateWeatherAudio 每帧驱动（平滑插值防爆音）。
 public class WeatherAudio : MonoBehaviour
@@ -247,7 +247,7 @@ public class WeatherAudio : MonoBehaviour
 		}
 		// 维持（本次修复）：① 龙卷还在 keepDist 米内 —— 含"已经越过玩家、正在远离"，
 		// 原来只看"逼近中"的 ETA，龙卷一到 0m（越过你）ETA 就变 -1 → 音乐在最刺激的
-		// 抵达瞬间被掐掉，用户实测"一旦为 0m 就不放了"；② 起播不足 minHoldSec（音乐
+		// 抵达瞬间被掐掉，实测；② 起播不足 minHoldSec（音乐
 		// 不在遭遇中途被切）。两者都不满足才淡出，并重新武装等下一场龙卷。
 		if (themePlaying)
 		{

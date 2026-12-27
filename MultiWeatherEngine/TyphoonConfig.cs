@@ -183,7 +183,7 @@ public class TyphoonConfig
 		StormShaderCloud.SectionMode = I.volumeSectionMode;
 	}
 
-	// 设置页保存（用户：在设置里加入自己的设置项）：设置页改动字段后写回 json。
+	// 设置页保存（在设置里加入自己的设置项）：设置页改动字段后写回 json。
 	public static void Save()
 	{
 		try
