@@ -2,7 +2,7 @@
 
 Spaceflight Simulator（SFS）天气 mod：17 类天气系统自然生成、演化、移动、合并与消亡。
 
-**当前版本：v2.3.0**
+**当前版本：v2.4.0**
 
 ## 功能
 
@@ -15,7 +15,7 @@ Spaceflight Simulator（SFS）天气 mod：17 类天气系统自然生成、演�
 
 ## 安装
 
-1. 从 Release 下载 `MultiWeatherEngine_v2.3.0_release.zip`，解压出 `MultiWeatherEngine/` 目录。
+1. 从 Release 下载 `MultiWeatherEngine_v2.4.0_release.zip`，解压出 `MultiWeatherEngine/` 目录。
 2. 把整个目录复制到游戏目录 `Mods/` 下（含 `MultiWeatherEngine.dll`、`mwe_shaders`、`textures/`、`typhoon_config.json`、`storm_chase.wav`）。
 3. 启动游戏进入一个世界，按 **F6** 打开气象菜单。
 
