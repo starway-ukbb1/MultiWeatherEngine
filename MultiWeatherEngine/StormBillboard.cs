@@ -43,12 +43,18 @@ public class StormBillboard : MonoBehaviour
 		for (int i = 0; i < BILLBOARD.Length; i++)
 		{
 			if (!BILLBOARD[i]) continue;
-			string p = Path.Combine(dir, "side_" + i.ToString("00") + ".png");
-			if (!File.Exists(p)) continue;
+			string fname = "side_" + i.ToString("00") + ".png";
+			byte[] bytes = MweResources.Read("MWE." + fname);
+			if (bytes == null)
+			{
+				string p = Path.Combine(dir, fname);
+				if (File.Exists(p)) bytes = File.ReadAllBytes(p);
+			}
+			if (bytes == null) continue;
 			try
 			{
 				Texture2D t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-				if (t.LoadImage(File.ReadAllBytes(p)))
+				if (t.LoadImage(bytes))
 				{
 					t.filterMode = FilterMode.Bilinear;
 					t.wrapMode = TextureWrapMode.Clamp;

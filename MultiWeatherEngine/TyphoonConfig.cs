@@ -129,6 +129,11 @@ public class TyphoonConfig
 		path = Path.Combine(modFolder, "typhoon_config.json");
 		try
 		{
+			if (!File.Exists(path))
+			{
+				byte[] def = MweResources.Read("MWE.typhoon_config.json");
+				if (def != null) File.WriteAllBytes(path, def);
+			}
 			if (File.Exists(path))
 			{
 				TyphoonConfig typhoonConfig = JsonConvert.DeserializeObject<TyphoonConfig>(File.ReadAllText(path));

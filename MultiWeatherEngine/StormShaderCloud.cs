@@ -102,16 +102,16 @@ public class StormShaderCloud : MonoBehaviour
 		_tried = true;
 		try
 		{
-			string path = Path.Combine(modFolder ?? string.Empty, "mwe_shaders");
-			if (!File.Exists(path))
-			{
-				Debug.LogWarning("[MWE] mwe_shaders bundle 缺失 → 保留粒子云渲染");
-				return;
-			}
-			AssetBundle bundle = AssetBundle.LoadFromFile(path);
+			byte[] embedded = MweResources.Read("MWE.mwe_shaders");
+			AssetBundle bundle = embedded != null ? AssetBundle.LoadFromMemory(embedded) : null;
 			if (bundle == null)
 			{
-				Debug.LogWarning("[MWE] mwe_shaders bundle 加载失败 → 保留粒子云渲染");
+				string path = Path.Combine(modFolder ?? string.Empty, "mwe_shaders");
+				if (File.Exists(path)) bundle = AssetBundle.LoadFromFile(path);
+			}
+			if (bundle == null)
+			{
+				Debug.LogWarning("[MWE] mwe_shaders bundle 缺失 → 保留粒子云渲染");
 				return;
 			}
 			Shader[] all = bundle.LoadAllAssets<Shader>();

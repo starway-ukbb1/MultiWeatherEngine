@@ -20,6 +20,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="MultiWeatherEngine\mwe_shaders" LogicalName="MWE.mwe_shaders" />
+    <EmbeddedResource Include="MultiWeatherEngine\textures\side_*.png" LogicalName="MWE.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="MultiWeatherEngine\typhoon_config.json" LogicalName="MWE.typhoon_config.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="Assembly-CSharp"><HintPath>lib\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>lib\UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>lib\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>

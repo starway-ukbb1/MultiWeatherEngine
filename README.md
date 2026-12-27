@@ -16,7 +16,7 @@ Spaceflight Simulator（SFS）天气 mod：17 类天气系统自然生成、演�
 ## 安装
 
 1. 从 Release 下载 `MultiWeatherEngine_v2.4.0_release.zip`，解压出 `MultiWeatherEngine/` 目录。
-2. 把整个目录复制到游戏目录 `Mods/` 下（含 `MultiWeatherEngine.dll`、`mwe_shaders`、`textures/`、`typhoon_config.json`）。
+2. 把 `MultiWeatherEngine.dll` 复制到游戏目录 `Mods/MultiWeatherEngine/` 下（只需这一个 DLL，shader 与贴图已内置）。
 3. 启动游戏进入一个世界，按 **F6** 打开气象菜单。
 
 依赖：Harmony（游戏自带）、Unity Mod Loader。**最低游戏版本：1.6**（目标 1.7，PC / Steam）。
