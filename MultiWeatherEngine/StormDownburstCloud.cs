@@ -6,11 +6,11 @@ using UnityEngine.Rendering;
 
 namespace MultiWeatherEngine;
 
-// 下击暴流 3D 体积化（隔壁定稿 DownburstVolume.shader，Ivan 1986 涡环 + 重力流）。
-// 契约（shader 注释）：单一单调前进量 uGrow（单位 H，恒速 0.74/s，永不倒放）；
+// 下击暴流 3D 体积化（DownburstVolume.shader，Ivan 1986 涡环 + 重力流）。
+// 契约：单一单调前进量 uGrow（单位 H，恒速 0.42/s，永不倒放）；
 // 柱锋 yFront=uH*(1-1.06*uGrow) 在 uGrow≈0.943 触地，出流外缘同速外推；
 // 微下击暴流 uGrow 终值 1.45（≈6km 直径），宏下击暴流 1.81（≈8.4km 直径）；
-// 到达终值保持约 2.2s，期间 uTime 注入流动继续翻卷；uDecay 独立驱动自上而下退 + 余尘由内向外扫空。
+// 到达终值保持 ≥8s，期间 uTime 注入流动继续翻卷；uDecay 独立驱动自上而下退 + 余尘由内向外扫空。
 // bundle 缺失时 Available=false → StormRenderer 回退 2D 下击暴流。
 public class StormDownburstCloud : MonoBehaviour
 {
@@ -127,17 +127,18 @@ public class StormDownburstCloud : MonoBehaviour
 				st = new State { grow = 0f, hold = 0f, decay = 0f, growEnd = macro ? 1.81f : 1.45f };
 				_states[fx] = st;
 			}
-			// uGrow 单调恒速 0.74/s（永不倒放，与 fx.strength 衰减解耦）
+			// uGrow 单调恒速 0.42/s（永不倒放，与 fx.strength 衰减解耦）
 			if (st.grow < st.growEnd)
 			{
-				st.grow = Mathf.Min(st.growEnd, st.grow + dt * 0.74f);
+				st.grow = Mathf.Min(st.growEnd, st.grow + dt * 0.42f);
 			}
 			else if (st.decay < 1f)
 			{
 				st.hold += dt;
-				if (fx.dissolving || st.hold > 2.2f)
+				float holdTime = fx.dissolving ? 3.0f : 8.0f;
+				if (st.hold >= holdTime)
 				{
-					st.decay = Mathf.Min(1f, st.decay + dt / 3.0f);
+					st.decay = Mathf.Min(1f, st.decay + dt / 5.5f);
 				}
 			}
 			if (st.decay >= 1f) continue;
@@ -150,10 +151,10 @@ public class StormDownburstCloud : MonoBehaviour
 			MaterialPropertyBlock mpb = sl.mpb;
 			// H/D 0.75–7.5 → uR ≈ 0.067–0.67，典型 0.20–0.40；由母体强度映射
 			float uR = Mathf.Clamp(0.34f * (0.60f + 0.60f * (float)fx.strength), 0.20f, 0.45f);
-			mpb.SetFloat(PQuadX, 2.60f);
-			mpb.SetFloat(PQuadYMin, -0.12f);
-			mpb.SetFloat(PQuadYMax, 1.25f);
-			mpb.SetFloat(PZBox, 2.15f);
+			mpb.SetFloat(PQuadX, 3.20f);
+			mpb.SetFloat(PQuadYMin, -0.45f);
+			mpb.SetFloat(PQuadYMax, 1.35f);
+			mpb.SetFloat(PZBox, 2.60f);
 			mpb.SetFloat(PSteps, 56f);
 			mpb.SetFloat(PSeed, (float)(fx.seed * 17.0) % 100f);
 			mpb.SetFloat(PAlpha, (float)TyphoonConfig.I.cloudOpacity * Mathf.Clamp01(alphaMul));
@@ -169,10 +170,10 @@ public class StormDownburstCloud : MonoBehaviour
 			mpb.SetVector(PDustCol, new Color(0.74f, 0.65f, 0.52f, 1f));
 			sl.mr.SetPropertyBlock(mpb);
 
-			float ex = 2.60f * colH * k;
-			float arcDrop = 0.5f * uCurve * 2.60f * 2.60f;
-			float y0 = (-0.12f - arcDrop) * colH * k;
-			float y1 = 1.25f * colH * k;
+			float ex = 3.20f * colH * k;
+			float arcDrop = 0.5f * uCurve * 3.20f * 3.20f;
+			float y0 = (-0.45f - arcDrop) * colH * k;
+			float y1 = 1.35f * colH * k;
 			float tol = Mathf.Max(0.001f, ex * 0.0005f);
 			if (Mathf.Abs(ex - sl.lastEx) > tol || Mathf.Abs(y0 - sl.lastY0) > tol || Mathf.Abs(y1 - sl.lastY1) > tol)
 			{
