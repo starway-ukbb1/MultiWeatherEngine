@@ -17,7 +17,7 @@ public class Main : Mod
 
 	public override string DisplayName => "starway-weather";
 
-	public override string Author => "星程";
+	public override string Author => "starway";
 
 	public override string MinimumGameVersionNecessary => "1.6";
 

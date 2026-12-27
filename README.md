@@ -1,4 +1,4 @@
-# MultiWeatherEngine（星程气象）
+# MultiWeatherEngine (starway-weather)
 
 Spaceflight Simulator（SFS）天气 mod：17 类天气系统自然生成、演化、移动、合并与消亡。
 
@@ -11,7 +11,7 @@ Spaceflight Simulator（SFS）天气 mod：17 类天气系统自然生成、演�
 - **贴行星弧度**：按 SFS 地球半径 315 km、大气 30 km 自适应弯曲，全局现实口径 ×0.3。
 - **真实合并与崩溃**：大尺度涡旋走 Fujiwhara 四阶段，对流系统走入流卷吸；真·龙卷螺旋合并与卫星 rope-out 分流；台风分层崩溃（云顶先塌 → 眼墙填塞 → 雨带偏侧 → 低层开槽），对流系统崩溃由阵风锋爆次级单体。
 - **气象模拟**：能量制生命周期、海温场与冷尾流、风场 / 降雨 / 降雪 / 冻雨 / 浓雾 / 龙卷 / 下击暴流、龙卷预警曲、风暴雷达与预报。
-- **存档与设置**：进存档按行星预生成风暴；官方 Settings → Mods Settings → 星程气象三页签可调，写回 `typhoon_config.json`。
+- **存档与设置**：进存档按行星预生成风暴；官方 Settings → Mods Settings → starway-weather 三页签可调，写回 `typhoon_config.json`。
 
 ## 安装
 
