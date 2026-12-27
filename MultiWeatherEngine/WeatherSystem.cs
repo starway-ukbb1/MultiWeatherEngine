@@ -123,7 +123,7 @@ public class WeatherSystem
 		// 抬到"典型档落进现实区间"：单体 27→实际 18 m/s、多单体 36→实际 30 m/s。
 		new TypeSpec
 		{
-			name = "单体", rmaxFrac = 0.0006, htopFrac = 0.10, hbaseM = 1200, aspectMin = 0.40,
+			name = "单体", rmaxFrac = 0.0006, htopFrac = 0.115, hbaseM = 1200, aspectMin = 0.40,
 			vmaxMs = 27, updraft = 0.50, developSec = 1200, matureSec = 2700, dissolveSec = 1200,
 			rotate = 0.0, downburst = 0.0, line = 0.0, gustFront = 0.20,
 			tornadoHost = false, defaultCat = 1, maxCat = 1, naturalUpTimeSec = 0,
@@ -131,7 +131,7 @@ public class WeatherSystem
 		},   // maxCat 1（现实无等级概念，永不升级）
 		new TypeSpec
 		{
-			name = "多单体", rmaxFrac = 0.0013, htopFrac = 0.11, hbaseM = 1200, aspectMin = 0.40,
+			name = "多单体", rmaxFrac = 0.0013, htopFrac = 0.125, hbaseM = 1200, aspectMin = 0.40,
 			vmaxMs = 36, updraft = 0.50, developSec = 5400, matureSec = 28800, dissolveSec = 10800,
 			rotate = 0.10, downburst = 0.0, line = 0.0, gustFront = 0.30,
 			tornadoHost = false, defaultCat = 2, maxCat = 2, naturalUpTimeSec = 0,
@@ -171,7 +171,7 @@ public class WeatherSystem
 		// （8km 已是深对流砧云高度，沙尘无法被带到那里）→ 4km 现实上限。
 		new TypeSpec
 		{
-			name = "沙尘暴", rmaxFrac = 0.006, htopFrac = 0.04, hbaseM = 100, aspectMin = 2.0,
+			name = "沙尘暴", rmaxFrac = 0.006, htopFrac = 0.024, hbaseM = 100, aspectMin = 2.0,
 			vmaxMs = 28, updraft = 0.15, developSec = 14400, matureSec = 86400, dissolveSec = 28800,
 			rotate = 0.25, downburst = 0.0, line = 0.4, gustFront = 0.80,
 			tornadoHost = false, defaultCat = 2, maxCat = 4, naturalUpTimeSec = 17280,
@@ -186,7 +186,7 @@ public class WeatherSystem
 		// 一般不利龙卷（不设 tornadoHost）。SFS 换算：Rmax=6371km×0.0105×0.3≈20km（大于台风 15km ✓）。
 		new TypeSpec
 		{
-			name = "温带气旋", rmaxFrac = 0.0105, htopFrac = 0.14, hbaseM = 900, aspectMin = 0.45,
+			name = "温带气旋", rmaxFrac = 0.0105, htopFrac = 0.09, hbaseM = 900, aspectMin = 0.45,
 			vmaxMs = 34, updraft = 0.35, developSec = 259200, matureSec = 432000, dissolveSec = 172800,
 			rotate = 0.45, downburst = 0.10, line = 0.55, gustFront = 0.85,
 			tornadoHost = false, defaultCat = 3, maxCat = 4, naturalUpTimeSec = 64800,
@@ -198,7 +198,7 @@ public class WeatherSystem
 		// 低云底（降雪云系低）、强风、能见度骤降。冰原/绿地高纬常发。
 		new TypeSpec
 		{
-			name = "冬季风暴", rmaxFrac = 0.006, htopFrac = 0.10, hbaseM = 600, aspectMin = 0.40,
+			name = "冬季风暴", rmaxFrac = 0.006, htopFrac = 0.065, hbaseM = 600, aspectMin = 0.40,
 			vmaxMs = 26, updraft = 0.40, developSec = 14400, matureSec = 57600, dissolveSec = 21600,
 			rotate = 0.10, downburst = 0.10, line = 0.25, gustFront = 0.55,
 			tornadoHost = false, defaultCat = 2, maxCat = 3, naturalUpTimeSec = 14400,
@@ -210,7 +210,7 @@ public class WeatherSystem
 		// 低云底（冻雨云系浅薄）。相态同样是固态（冰粒/冻雨），但比暴雪弱、更通透。
 		new TypeSpec
 		{
-			name = "冰暴", rmaxFrac = 0.005, htopFrac = 0.08, hbaseM = 300, aspectMin = 0.40,
+			name = "冰暴", rmaxFrac = 0.005, htopFrac = 0.055, hbaseM = 300, aspectMin = 0.40,
 			vmaxMs = 18, updraft = 0.30, developSec = 10800, matureSec = 43200, dissolveSec = 14400,
 			rotate = 0.05, downburst = 0.05, line = 0.15, gustFront = 0.40,
 			tornadoHost = false, defaultCat = 2, maxCat = 3, naturalUpTimeSec = 10800,
@@ -223,7 +223,7 @@ public class WeatherSystem
 		// 几乎无上升气流。与全部风暴形成最大反差（"没有风也能是最糟天气"）。
 		new TypeSpec
 		{
-			name = "浓雾", rmaxFrac = 0.008, htopFrac = 0.015, hbaseM = 0, aspectMin = 3.0,
+			name = "浓雾", rmaxFrac = 0.008, htopFrac = 0.005, hbaseM = 0, aspectMin = 3.0,
 			vmaxMs = 4, updraft = 0.02, developSec = 7200, matureSec = 86400, dissolveSec = 21600,
 			rotate = 0.0, downburst = 0.0, line = 0.0, gustFront = 0.0,
 			tornadoHost = false, defaultCat = 2, maxCat = 3, naturalUpTimeSec = 0,
@@ -235,7 +235,7 @@ public class WeatherSystem
 		// 暴雨与洪水（层状为主、非强对流）。**line 0.95**（最强线状，复用飑线云带形态）。
 		new TypeSpec
 		{
-			name = "大气河", rmaxFrac = 0.007, htopFrac = 0.10, hbaseM = 800, aspectMin = 0.40,
+			name = "大气河", rmaxFrac = 0.007, htopFrac = 0.035, hbaseM = 800, aspectMin = 0.40,
 			vmaxMs = 28, updraft = 0.25, developSec = 21600, matureSec = 129600, dissolveSec = 43200,
 			rotate = 0.05, downburst = 0.05, line = 0.95, gustFront = 0.50,
 			tornadoHost = false, defaultCat = 3, maxCat = 4, naturalUpTimeSec = 21600,
@@ -251,9 +251,9 @@ public class WeatherSystem
 			name = "尘卷风", rmaxFrac = 0.00035, htopFrac = 0.012, hbaseM = 0, aspectMin = 0.35,
 			vmaxMs = 18, updraft = 0.30, developSec = 60, matureSec = 300, dissolveSec = 120,
 			rotate = 0.95, downburst = 0.0, line = 0.0, gustFront = 0.0,
-			tornadoHost = false, defaultCat = 1, maxCat = 2, naturalUpTimeSec = 0,
+			tornadoHost = false, defaultCat = 1, maxCat = 4, naturalUpTimeSec = 0,
 			precipKind = 2,
-			desc = "尘卷风：晴空干燥热对流涡旋，贴地尘柱，数分钟"
+			desc = "尘卷风：晴空干燥热对流涡旋，贴地尘柱；高档可刷出大型尘卷风（直径~80-100m、高>1km）"
 		},   // 三阶段 60s/300s/120s（现实生命数分钟）；rotate 0.95 强旋、无降水无闪电
 		// ===================== 理论/极端风暴（2026-09-13 新增 4 类） =====================
 		// 【13 火焰风暴 Firestorm】火积雨云（pyrocumulonimbus）+ 火旋风：大规模火灾自身
@@ -294,7 +294,7 @@ public class WeatherSystem
 		// 眼内极寒"瞬冻"、生命超长。纯理论/科幻，仅手动召唤（cat6 上限）。
 		new TypeSpec
 		{
-			name = "超级风暴", rmaxFrac = 0.020, htopFrac = 0.18, hbaseM = 500, aspectMin = 0.50,
+			name = "超级风暴", rmaxFrac = 0.016, htopFrac = 0.15, hbaseM = 800, aspectMin = 0.50,
 			vmaxMs = 70, updraft = 0.60, developSec = 43200, matureSec = 432000, dissolveSec = 86400,
 			rotate = 1.0, downburst = 0.40, line = 0.30, gustFront = 0.90,
 			tornadoHost = false, defaultCat = 4, maxCat = 6, naturalUpTimeSec = 43200,
@@ -457,7 +457,7 @@ public class WeatherSystem
 	private static readonly string[] iceNames = { "冻雨", "冻雨", "冰暴", "强冰暴", "严重冰暴", "灾难性冰暴", "灾难性冰暴" };
 	private static readonly string[] fogNames = { "轻雾", "雾", "大雾", "浓雾", "强浓雾", "特强浓雾", "特强浓雾" };
 	private static readonly string[] arNames = { "弱大气河", "AR-1 弱", "AR-2 中等", "AR-3 强", "AR-4 极强", "AR-5 极端", "AR-5 极端" };
-	private static readonly string[] devilNames = { "尘旋", "尘卷风", "强尘卷风", "强尘卷风", "强尘卷风", "强尘卷风", "强尘卷风" };
+	private static readonly string[] devilNames = { "尘旋", "尘卷风", "强尘卷风", "大型尘卷风", "大型尘卷风", "巨型尘卷风", "巨型尘卷风" };
 	// 理论/极端风暴分级名（2026-09-13）：火焰风暴按火强度、德雷科按直线风灾害、
 	// 极地涡旋按严寒程度、超级风暴按假想强度。
 	private static readonly string[] fireNames = { "小焰风暴", "焰风暴", "强焰风暴", "超级焰风暴", "超级焰风暴", "超级焰风暴", "超级焰风暴" };
@@ -644,6 +644,12 @@ public class WeatherSystem
 		// 漏斗慢绕）、7=gustnado（阵风锋小尘旋，无冷凝漏斗）。子涡旋转相位（现实时间累计，
 		// 渲染端每帧 += dt×转速，时间加速下子涡转速不失控）。
 		public double subAngle;
+		// 真·龙卷合并（French et al. 2015 / Meunier et al. 2005）：同量级双涡螺旋互旋并合。
+		public FxInst mergePartner;
+		public double mergeT = -1.0;      // 0→1 螺旋并合进度，-1 表示未参与
+		public double mergeInitSOff;      // 启动时切向偏移（Rmax）
+		public double mergeSign;          // 螺旋绕行方向
+		public double widthBoost;         // 合并后柱体加宽量（0→0.6，对应风场宽度骤增）
 	}
 	public List<FxInst> tornadoes = new List<FxInst>();
 	public List<FxInst> downbursts = new List<FxInst>();
@@ -842,6 +848,29 @@ public class WeatherSystem
 	public int mergeMode;
 	public double mergeMidAng;
 
+	// 真实化合并状态（体积云时代）：mode 3 = 大尺度涡旋四阶段 Fujiwhara
+	// (0 捕获互旋 / 1 云桥丝状化 / 2 核心并合 / 3 重组扩张)；mode 4 = 对流系统入流卷吸。
+	// 阶段进度由 TyphoonManager.AdvanceMerges 帧化推进，不再在 Advance 里写死 12s。
+	public int mergePhase;
+	public double mergeStartDist;
+	public double mergeOrbitAng;
+	public double mergeRecomb;             // 重组扩张窗口 0→1
+	public double mergeRecombGain;         // 重组结束 Rmax 倍率
+	public double mergeRecombVmaxGain;     // 重组结束 Vmax 倍率
+	public double mergeRmaxStart;
+	public double mergeVmaxStart;
+	public bool mergeDualEye;              // 等强双台风：核心并合后双眼并存一小段
+	public bool mergeIsAbsorbed;           // mode 3/4：true=被吞方，false=保留方
+	public double mergeDualEyeHold;
+
+	// 台风分层崩溃（热机熄火：云顶先塌 → 眼填塞 → 雨带转层状偏侧 → 低层撕环开槽）
+	public double collapseTop;             // 0→1 高层云顶/砧云退场
+	public double collapseEye;             // 0→1 眼墙填塞
+	public double collapseLow;             // 0→1 低层残余环流撕环开槽
+	public bool breakupSpawned;            // 对流系统崩溃爆次级系统：本生命周期已触发
+	public bool splitSpawned;              // 超级单体 RM/LM 分裂：已触发
+	public double cyclicTornadoClock;      // 循环式龙卷节拍（游戏秒）
+
 	// 消散渐隐因子（用户：粒子消失可能是消散机制问题）：原消散期（stage=2）粒子
 	// alpha 完全不感知 stage/intensity——只有风场变弱（vmaxDisplay 降），寿命到头瞬间
 	// active=false 整系统 Clear 销毁 = 无渐隐的"啪"消失。改为寿命尾段（dissolveTime 内）
@@ -862,43 +891,94 @@ public class WeatherSystem
 		return (float)Math.Min(1.0, Math.Max(0.0, energy / 30.0));
 	}
 
-	// 合并动画渐隐因子：被吞方（mode 0/1）动画期间整体淡出（×0.9 斜率），
-	// 双台风合并（mode 2）双方不淡出（只互相靠近重组）。
+	// 合并动画渐隐因子（按真实机制分派）：
+	// mode 3 大尺度涡旋：阶段0 捕获互旋不淡出 → 阶段1 云桥丝状化 1→0.25 → 阶段2 核心并合 0.25→0
+	// mode 4 对流卷吸：先维持（云桥期）到 0.35，再「突降」归零（对应回波塌缩重组）
+	// mode 2 等强双台风：双眼并存期不淡出；mode 0/1 保留旧兼容路径。
 	public float MergeFade()
 	{
-		if (mergeAnimT >= 0.0 && mergeMode != 2)
+		if (mergeAnimT < 0.0) return 1f;
+		float t = (float)Math.Min(1.0, Math.Max(0.0, mergeAnimT));
+		if (mergeMode == 3)
 		{
-			return (float)(1.0 - Math.Min(1.0, mergeAnimT) * 0.9);
+			if (mergePhase <= 0) return 1f;
+			if (mergePhase == 1) return 1f - 0.75f * t;
+			if (mergePhase == 2) return 0.25f * (1f - t);
+			return 0f;
 		}
-		return 1f;
+		if (mergeMode == 4)
+		{
+			return t < 0.35f ? 1f : Math.Max(0f, 1f - (t - 0.35f) / 0.65f);
+		}
+		if (mergeMode == 2) return 1f;
+		return (float)(1.0 - t * 0.9);
 	}
 
-	// 合并动画渲染中心：行星坐标（被吞方插值向目标/中点）。
+	// 云体淡出因子（台风分层崩溃）：云顶/砧云先退、雨幕与低层环流晚退。
+	// 非台风崩溃或未进入分层崩溃时与 DissolveFade() 一致。
+	public float CloudFade()
+	{
+		float baseF = DissolveFade();
+		if (collapseTop <= 0.001 || type != StormType.Typhoon) return baseF;
+		// 云体先于雨幕退场：高层先塌时云体 alpha 额外压低，最低保留低层残余
+		float topF = 1f - 0.55f * (float)Math.Min(1.0, collapseTop);
+		return baseF * topF;
+	}
+
+	// 沿行星表面大圆弧球面插值（Slerp）：合并动画中心绝不走直线切进行星内部。
+	// SFS 地球半径 315km，相距 30° 的两风暴直线中点会沉入地下 ~10.8km，
+	// 贴弧弯曲启用后必须保证合并动画全程锚在球面上。
+	private static Double2 SlerpSurface(Double2 a, Double2 b, double t, double radius)
+	{
+		double a0 = Math.Atan2(a.y, a.x);
+		double a1 = Math.Atan2(b.y, b.x);
+		double da = a1 - a0;
+		while (da > Math.PI) da -= 2.0 * Math.PI;
+		while (da < -Math.PI) da += 2.0 * Math.PI;
+		double ang = a0 + da * Math.Min(1.0, Math.Max(0.0, t));
+		return new Double2(Math.Cos(ang) * radius, Math.Sin(ang) * radius);
+	}
+
+	// 合并动画渲染中心：行星坐标，全程贴球面，绝不走直线切进行星内部。
 	public Double2 MergedStormC()
 	{
 		Double2 c = StormCenterPos();
-		if (mergeAnimT >= 0.0 && planet != null)
+		if (mergeAnimT < 0.0 || planet == null) return c;
+		double t = Math.Min(1.0, Math.Max(0.0, mergeAnimT));
+		double R = planet.Radius;
+		if (mergeMode == 3)
 		{
-			double t = Math.Min(1.0, mergeAnimT);
-			if (mergeMode == 2)
+			// 大尺度涡旋四阶段：阶段0/1 逻辑中心由 Manager 按 Fujiwhara 互旋+收敛推进，
+			// 这里只补阶段2 的最后卷并（沿球面弧线滑向目标中心）。
+			if (mergeIsAbsorbed && mergePhase >= 2 && mergeTarget != null && mergeTarget.planet != null)
 			{
-				Double2 midC = new Double2(Math.Cos(mergeMidAng) * planet.Radius, Math.Sin(mergeMidAng) * planet.Radius);
-				// Fujiwhara 互旋（演化讨论：SFS 2D 单自由度完整互旋几何不可做，
-				// 用切向摆动近似"互旋逼近"张力——两中心绕中点往返摆动，越接近摆幅越小，
-				// 12s 动画内有 2-3 个来回）。只改渲染中心（MergedStormC），不动 centerAngle/
-				// drift 字段——那会影响风场/粒子跟随，出"风暴呼吸"伪影（science-discuss 警告）。
-				c = Double2.Lerp(c, midC, t);
-				double rot = Math.Sin(mergeAnimT * 18.0) * (1.0 - t) * 0.6;   // ±0.6rad 起步，接近归零
-				double ca = Math.Cos(rot);
-				double sa = Math.Sin(rot);
-				Double2 rel = c - midC;
-				c = midC + new Double2(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca);
+				Double2 tc = new Double2(Math.Cos(mergeTarget.centerAngle) * R, Math.Sin(mergeTarget.centerAngle) * R);
+				c = SlerpSurface(c, tc, t, R);
 			}
-			else if (mergeTarget != null && mergeTarget.planet != null)
-			{
-				Double2 tc = new Double2(Math.Cos(mergeTarget.centerAngle) * planet.Radius, Math.Sin(mergeTarget.centerAngle) * planet.Radius);
-				c = Double2.Lerp(c, tc, t);
-			}
+			return c;
+		}
+		if (mergeMode == 4)
+		{
+			// 对流卷吸：弱方沿朝强方入流侧的弧线进入，带切向领先（不绕共同质心互旋）。
+			if (mergeTarget == null || mergeTarget.planet == null) return c;
+			Double2 tc = new Double2(Math.Cos(mergeTarget.centerAngle) * R, Math.Sin(mergeTarget.centerAngle) * R);
+			Double2 s = SlerpSurface(c, tc, t, R);
+			double lead = Math.Sin(t * Math.PI) * 0.035;
+			double ang = Math.Atan2(s.y, s.x) + lead;
+			return new Double2(Math.Cos(ang) * R, Math.Sin(ang) * R);
+		}
+		if (mergeMode == 2)
+		{
+			Double2 midC = new Double2(Math.Cos(mergeMidAng) * R, Math.Sin(mergeMidAng) * R);
+			c = SlerpSurface(c, midC, t, R);
+			double rot = Math.Sin(mergeAnimT * 18.0) * (1.0 - t) * 0.6;
+			double ang = Math.Atan2(c.y, c.x) + rot;
+			return new Double2(Math.Cos(ang) * R, Math.Sin(ang) * R);
+		}
+		if (mergeTarget != null && mergeTarget.planet != null)
+		{
+			Double2 tc = new Double2(Math.Cos(mergeTarget.centerAngle) * R, Math.Sin(mergeTarget.centerAngle) * R);
+			c = SlerpSurface(c, tc, t, R);
 		}
 		return c;
 	}
@@ -1083,7 +1163,7 @@ public class WeatherSystem
 		double h2 = (double)(((ulong)seed * 2246822519u + n * 131u) % 10000) / 10000.0;
 		double mag = 0.2 + (sMax - 0.2) * h2;              // 偏移量 0.2~sMax（Rmax 单位）
 		fx.sOff = ((h1 < 0.5) ? (0.0 - mag) : mag);        // 双侧随机，|sOff| ≥ 0.2Rmax（真正避开正中心）
-		fx.vOff = (h2 - 0.5) * 0.02;                       // 相对母体切向漂移 ±0.01 Rmax/游戏秒（≈±4 m/s）
+		fx.vOff = (h2 - 0.5) * 0.02;                       // 相对母体切向漂移符号/种子（实际速度在 Advance 里按物理 m/s 上限换算，不再随 Rmax 放大）
 		fx.seed = (double)(((ulong)seed * 40503u + n * 911u) % 10000) / 100.0;
 	}
 
@@ -1110,8 +1190,9 @@ public class WeatherSystem
 	// 随机位置 + 防重叠（重试 12 次找不重叠落点；isTornado 决定同类间距）。
 	private void RandomPosAvoid(FxInst fx, double sMax, bool isTornado)
 	{
-		double minGap = isTornado ? 0.6 : 0.5;   // 同类最小间距
-		double crossGap = isTornado ? 0.4 : 0.35; // 异类（龙卷↔下暴）最小间距
+		// 生成防重叠与合并阈值 0.14 CloudR 对齐（原 0.6 > 生成范围 ±0.50，第二个龙卷几乎放不下）
+		double minGap = isTornado ? 0.22 : 0.22;   // 同类最小间距
+		double crossGap = isTornado ? 0.16 : 0.16; // 异类（龙卷↔下暴）最小间距
 		for (int k = 0; k < 12; k++)
 		{
 			RandomPos(fx, sMax, k);
@@ -1174,7 +1255,7 @@ public class WeatherSystem
 			// 卫星/gustnado/陆龙卷（DeriveTornadoVariant：海洋→水龙卷、超单强→楔形/
 			// 多涡/卫星、阵风锋→gustnado、沙尘暴→陆龙卷）。
 			fx.variant = DeriveTornadoVariant(fx);
-			RandomPosAvoid(fx, 0.9, true);      // 随机合适位置 + 防重叠
+			RandomPosAvoid(fx, 0.50, true);     // 随机合适位置 + 防重叠（母体内 ±0.50 CloudR）
 			tornadoes.Add(fx);
 			tornadoStrength = fx.strength;      // 兼容同步
 			dissolvingTornado = false;
@@ -1277,9 +1358,11 @@ public class WeatherSystem
 		dissolvingDownburst = downbursts.Count > 0;
 	}
 
-	// 附属现象合并（同类大吞小）：龙卷×龙卷 / 下暴×下暴 sOff 间距 < 0.4Rmax
-	// → 保留强度大者，位置取强度加权中点（合并后中心微微偏向强的一方）；被吞者移除。
-	// 每帧最多合一对（几帧内处理完所有相邻对）。
+	// 附属现象合并：龙卷×龙卷 / 下暴×下暴
+	// 龙卷按真实分两类（French et al. 2015；Meunier et al. 2005）：
+	//   · 双方已接地、强度相近（min/max > 0.4）→ 真·龙卷螺旋互旋 3–6s，合并后柱体加宽、强度小幅上升
+	//   · 强弱悬殊 → 卫星龙卷被主柱吸收，走 rope-out
+	// 卫星龙卷(6)/多涡旋(5)本就与主涡共存，不参与同类合并。每帧最多启动一对。
 	private void MergeFx()
 	{
 		if (tornadoes.Count > 1)
@@ -1290,24 +1373,49 @@ public class WeatherSystem
 				{
 					FxInst a = tornadoes[i];
 					FxInst b = tornadoes[j];
-					if (Math.Abs(a.sOff - b.sOff) * Rmax < 0.4 * Rmax)
+					if (a.variant == 5 || a.variant == 6 || b.variant == 5 || b.variant == 6) continue;
+					if (a.dissolving || b.dissolving) continue;
+					if (a.mergeT >= 0.0 || b.mergeT >= 0.0) continue;
+					double cloudR = StormShaderCloud.CloudRadius(this);
+					// 涡合并判据 d ≈ 4–4.5 核心半径（Meunier 2005），折合物理米上限
+					double mergeM = Math.Min(0.14 * cloudR, 1200.0);
+					if (Math.Abs(a.sOff - b.sOff) * cloudR >= mergeM) continue;
+
+					double ratio = Math.Min(a.strength, b.strength) / Math.Max(0.001, Math.Max(a.strength, b.strength));
+					bool bothGrounded = a.phase >= 0.95 && b.phase >= 0.95;
+					if (bothGrounded && ratio > 0.4)
 					{
-						double wSum = a.strength + b.strength;
-						double mid = (a.sOff * a.strength + b.sOff * b.strength) / wSum;
-						if (a.strength >= b.strength)
-						{
-							a.sOff = mid;
-							a.strength = Math.Min(1.4, a.strength + b.strength * 0.25);   // 吸收上限 2.0→1.4（终审🟡-5：原 90×2.0×1.82≈328 m/s 超 EF5）
-							tornadoes.RemoveAt(j);
-						}
-						else
-						{
-							b.sOff = mid;
-							b.strength = Math.Min(1.4, b.strength + a.strength * 0.25);   // 吸收上限 2.0→1.4（终审🟡-5）
-							tornadoes.RemoveAt(i);
-						}
+						// 真·龙卷螺旋并合：先记录初始切向偏移，3–6s 内交错绕转靠近
+						a.mergePartner = b;
+						b.mergePartner = a;
+						a.mergeInitSOff = a.sOff;
+						b.mergeInitSOff = b.sOff;
+						a.mergeSign = (a.sOff <= b.sOff) ? 1.0 : -1.0;
+						b.mergeSign = -a.mergeSign;
+						a.mergeT = 0.0;
+						b.mergeT = 0.0;
 						return;
 					}
+					// 强弱悬殊 / 未接地：卫星式吸收（rope-out）
+					double wSum = a.strength + b.strength;
+					double mid = (a.sOff * a.strength + b.sOff * b.strength) / wSum;
+					if (a.strength >= b.strength)
+					{
+						a.sOff = mid;
+						a.strength = Math.Min(1.4, a.strength + b.strength * 0.25);
+						b.sOff = mid;
+						b.dissolving = true;
+						b.manual = false;
+					}
+					else
+					{
+						b.sOff = mid;
+						b.strength = Math.Min(1.4, b.strength + a.strength * 0.25);
+						a.sOff = mid;
+						a.dissolving = true;
+						a.manual = false;
+					}
+					return;
 				}
 			}
 		}
@@ -1319,7 +1427,9 @@ public class WeatherSystem
 				{
 					FxInst a = downbursts[i];
 					FxInst b = downbursts[j];
-					if (Math.Abs(a.sOff - b.sOff) * Rmax < 0.4 * Rmax)
+					double cloudR = StormShaderCloud.CloudRadius(this);
+					double mergeM = Math.Min(0.14 * cloudR, 1200.0);
+					if (Math.Abs(a.sOff - b.sOff) * cloudR < mergeM)
 					{
 						double wSum = a.strength + b.strength;
 						double mid = (a.sOff * a.strength + b.sOff * b.strength) / wSum;
@@ -1406,9 +1516,9 @@ public class WeatherSystem
 		Rmax = 6371000.0 * spec.rmaxFrac * 0.3 * cR;   // × 大气分级（在 cR 声明后）
 		// Htop 同改为现实×30%（100km 大气基准 × htopFrac × 0.3），钳制不超大气顶。
 		Htop = 100000.0 * spec.htopFrac * 0.3 * cH;   // × 大气分级
-		if (Htop < 500.0)
+		if (Htop < 100.0)
 		{
-			Htop = 500.0;
+			Htop = 100.0;
 		}
 		if (Htop > atmTop * 0.95)
 		{
@@ -1425,6 +1535,7 @@ public class WeatherSystem
 		{
 			Hbase = Htop * 0.4;
 		}
+		ApplyDustDevilScale();
 		double minR = Htop * spec.aspectMin;
 		if (Rmax < minR)
 		{
@@ -1501,9 +1612,48 @@ public class WeatherSystem
 
 	// 手动/自然设置强度档（F8 或自然升级共用）：只改目标值，实际风场由
 	// Advance 平滑逼近（粒子过渡）；同时同步附属现象强度（龙卷/下暴跟母体）。
+	// 尘卷风尺度按等级放大（现实依据：Murphy 2016 综述直径 1->100m、高 5m->1000m；
+	// AMS Weather & Forecasting 2004 干线观测最大尘卷风 ~80-100m 直径、>1km 深；
+	// NWS Flagstaff：大型尘卷风可达数千米高、风速 60-75mph）。
+	// 基准 Rmax≈669m / Htop≈360m，乘以下系数后：
+	// cat1 ≈ 18m×270m（普通），cat4 ≈ 76m×1.15km（大型），cat6 ≈ 119m×1.8km（极端）。
+	private double DustDevilSizeK(int cat)
+	{
+		switch (cat)
+		{
+			case 0: return 0.45;
+			case 1: return 0.75;
+			case 2: return 1.15;
+			case 3: return 2.00;
+			case 4: return 3.20;
+			case 5: return 4.20;
+			default: return 5.00;
+		}
+	}
+
+	// 按当前 category 重算尘卷风 Rmax/Htop（非尘卷风无操作，幂等可重复调用）
+	private void ApplyDustDevilScale()
+	{
+		if (type != StormType.DustDevil) return;
+		double k = DustDevilSizeK(category);
+		double cR = (atmoClass == 2) ? 2.0 : ((atmoClass == 1) ? 1.5 : 1.0);
+		double cH = (atmoClass == 2) ? 2.5 : ((atmoClass == 1) ? 1.5 : 1.0);
+		TypeSpec sp = Spec[(int)type];
+		Rmax = 6371000.0 * sp.rmaxFrac * 0.3 * cR * k;
+		double atmTop = 60000.0;
+		if (planet != null && planet.HasAtmospherePhysics && planet.AtmosphereHeightPhysics > 1000.0)
+		{
+			atmTop = planet.AtmosphereHeightPhysics;
+		}
+		Htop = 100000.0 * sp.htopFrac * 0.3 * cH * k;
+		if (Htop < 100.0) Htop = 100.0;
+		if (Htop > atmTop * 0.95) Htop = atmTop * 0.95;
+	}
+
 	public void SetCategory(int cat)
 	{
 		category = Category.Clamp(cat);
+		ApplyDustDevilScale();
 		// 待办5 🟡-8 三套口径根治：台风 catF 直接对齐 Category.PeakWind（萨菲尔表
 		// 14/24/35/45/54/62/78）——原 0.2+cat/6×0.9（cat4→49.6 vs PeakWind[4]=54 错位约 1 级）。
 		// 现在等级名（StrengthName 用 PeakWind）与峰值风（vmaxTargetBase）同源。
@@ -1620,9 +1770,9 @@ public class WeatherSystem
 			atmTop = planet.AtmosphereHeightPhysics;
 		}
 		Htop = 100000.0 * spec.htopFrac * 0.3 * cH2;
-		if (Htop < 500.0)
+		if (Htop < 100.0)
 		{
-			Htop = 500.0;
+			Htop = 100.0;
 		}
 		if (Htop > atmTop * 0.95)
 		{
@@ -1637,6 +1787,7 @@ public class WeatherSystem
 		{
 			Hbase = Htop * 0.4;
 		}
+		ApplyDustDevilScale();
 		double minR = Htop * spec.aspectMin;
 		if (Rmax < minR)
 		{
@@ -1761,17 +1912,7 @@ public class WeatherSystem
 				transitionSwitched = false;
 			}
 		}
-		// 合并动画推进（0→1，3 秒）；到 1 由 Manager 移除被吞方/重置状态。
-		if (mergeAnimT >= 0.0)
-		{
-			// 演化：合并动画 3s→12s（Fujiwhara 互旋逼近的"互旋张力"需要更长
-			// 的逼近过程，审查讨论：3s 秒合体太突兀，10-15s 有重组感）。
-			// 合并动画帧化（用户：时间加速下是否可控）：原 dt/12 是游戏时间
-			// 加速 100x 时 12s 合并被压成 ~7 帧（0.12s 现实）瞬间合体（Fujiwhara 摆动
-			// 也看不到）。帧化：每帧最多推进 0.4 游戏秒 → 合并恒 ≥30 帧（~0.5s 现实），
-			// 任何倍率能看到互旋逼近过程；正常 1x（dt≈0.016 < 0.4）不变，仍 12s 现实。
-			mergeAnimT += Math.Min(dt, 0.4) / 12.0;
-		}
+		// 合并动画由 TyphoonManager.AdvanceMerges 按真实阶段帧化推进（此处不再写死 12s）。
 		// 能量制生命周期（用户：不写死寿命，改能量制——任何倍率都要能看到消散）：
 		// energy 0-100 取代固定 lifetime，stage 由能量驱动。发展 55→80（~2.5 分钟游戏）→
 		// 成熟 80 高位缓慢下降 → 能量 <30 进入消散 → 快速崩溃归零 → dissolving 60 帧渐隐
@@ -1893,6 +2034,22 @@ public class WeatherSystem
 			energy = Math.Max(30.0, energy - netPerSec * effDt);   // 成熟高位缓慢下降
 			intensity = 1.0;
 			cWindDirty = true;   // intensity 变化 → 风圈缓存失效
+			// 循环式龙卷家族（Adlerman & Droegemeier；VORTEX2 2010：间隔 17–47 min）
+			// 与超级单体 RM/LM 分裂（Klemp & Wilhelmson 1978）的低概率节拍。
+			if (TyphoonManager.main != null)
+			{
+				cyclicTornadoClock += effDt;
+				if (cyclicTornadoClock >= 1800.0)
+				{
+					cyclicTornadoClock = 0.0;
+					TyphoonManager.main.TryCyclicTornado(this);
+				}
+				if (!splitSpawned && type == StormType.Supercell && energy > 72.0)
+				{
+					splitSpawned = true;
+					TyphoonManager.main.TryStormSplit(this);
+				}
+			}
 			// EWRC 眼壁置换（land decay 优先：登陆取消；海上成熟强台风触发）：
 			// 每 10 分钟概率进入一个 3 分钟置换周期——先降 20% 风速/能量（眼糊），
 			// 复强段略超置换前（×1.05 并回补能量）。渲染眼清晰度/眼径自动跟随。
@@ -1998,6 +2155,22 @@ public class WeatherSystem
 			cWindDirty = true;   // intensity 变化 → 风圈缓存失效
 			double eFrac2 = Clamp01((energy - 30.0) / 50.0);
 			vmaxTarget = Math.Max(vmaxBase * 0.35, vmaxTargetBase * (0.7 + 0.3 * eFrac2));
+			// 台风热机熄火的分层崩溃（PRF 2021 / NHC ET 判据）：
+			// 眼墙先填塞（上升侵入眼区，眼内下沉消失）→ 高层云顶被切变拉薄塌降 →
+			// 低层残余环流撕环开槽。雨幕晚于云体退场（雨由 DissolveFade 控制）。
+			if (type == StormType.Typhoon)
+			{
+				double dE = 30.0 - energy;
+				collapseEye = Clamp01(dE / 8.0);
+				collapseTop = Clamp01(dE / 20.0);
+				collapseLow = Clamp01(dE / 30.0);
+			}
+			// 对流系统崩溃：残留阵风锋在锋前触发次级单体（台风等大涡旋不爆单体）。
+			if (!breakupSpawned && TyphoonManager.main != null)
+			{
+				breakupSpawned = true;
+				TyphoonManager.main.TryBreakupSpawn(this);
+			}
 		}
 		// 泥雨 muddyFactor（消散产物讨论：沙尘暴消散沙尘沉降，与降雨系统相遇 →
 		// 雨染黄"泥雨"）：8s 节流遍历其他系统，消散中沙尘暴（stage==2）距本系统 <Rmax×2.5
@@ -2160,16 +2333,68 @@ public class WeatherSystem
 			if (spec.tornadoHost)
 			{
 				// 多实例（数量限制解除，上限 4 防爆渲染）：遍历衰减（manual 常驻
-				// 跳过）、自然触发随机位置添加； 自然寿命 150s、 解散 2.5s。
+				// 跳过）、自然触发随机位置添加； 自然寿命 150s、 解散 8s rope-out。
+				// 真·龙卷螺旋并合进度（French et al. 2015；Meunier et al. 2005）：
+				// 同量级双涡先交错绕转靠近，3–6s 后并为一柱并加宽。
 				for (int ti = tornadoes.Count - 1; ti >= 0; ti--)
 				{
 					FxInst fx = tornadoes[ti];
-					// 独立平流：龙卷相对母体缓慢切向漂移（原实现 sOff 一次随机后永不改变、
-					// 钉死在母体切向偏移上），限幅 ±1.1Rmax 内。
-					fx.sOff = Math.Max(-1.1, Math.Min(1.1, fx.sOff + fx.vOff * effDt));
+					if (fx.mergeT >= 0.0)
+					{
+						FxInst mate = fx.mergePartner;
+						if (mate == null || mate.dissolving || mate.mergeT < 0.0)
+						{
+							fx.mergeT = -1.0;
+							fx.mergePartner = null;
+						}
+						else if (fx.strength >= mate.strength)
+						{
+							double dur = Math.Min(6.0, 3.0 + 3.0 * Math.Min(1.0, Rmax / 12000.0));
+							fx.mergeT += Math.Min(effDt, 0.4) / dur;
+							double t = Math.Min(1.0, fx.mergeT);
+							double mid = 0.5 * (fx.mergeInitSOff + mate.mergeInitSOff);
+							double r0 = 0.5 * Math.Abs(fx.mergeInitSOff - mate.mergeInitSOff);
+							double r = r0 * (1.0 - t);
+							double ang = fx.mergeSign * t * Math.PI * 1.5;
+							fx.sOff = mid + r * Math.Cos(ang);
+							mate.sOff = mid - r * Math.Cos(ang);
+							if (t >= 1.0)
+							{
+								double s0 = Math.Min(fx.strength, mate.strength);
+								fx.strength = Math.Min(1.4, fx.strength + 0.25 * s0);
+								fx.widthBoost = Math.Min(0.6, fx.widthBoost + 0.45);   // 合并后环流宽度骤增
+								mate.dissolving = true;
+								mate.manual = false;
+								mate.mergeT = -1.0;
+								mate.mergePartner = null;
+								fx.mergeT = -1.0;
+								fx.mergePartner = null;
+							}
+						}
+					}
+				}
+				for (int ti = tornadoes.Count - 1; ti >= 0; ti--)
+				{
+					FxInst fx = tornadoes[ti];
+					if (fx.mergeT >= 0.0) continue;   // 螺旋并合中由上式接管轨迹
+					// 龙卷相对母体游走按真实收敛（×0.3 现实口径）：
+					// 对地平移几乎全由母风暴承担（2.5–7.3 m/s 游戏 ≈ 8–24 m/s 现实），
+					// 相对母体仅 1.5–4.5 m/s 游戏（≈5–15 m/s 现实，遮挡脱钩尺度），
+					// 幅度钳在物理米上限内，不再随宿主 Rmax 放大到公里级。
+					double limM = Math.Min(0.65 * Rmax, 800.0);
+					double amp1 = Math.Min(0.22 * Rmax, 180.0);
+					double amp2 = Math.Min(0.08 * Rmax, 60.0);
+					double driftM = Math.Sign(fx.vOff) * Math.Min(1.2, Math.Abs(fx.vOff) / 0.01 * 1.2) * age;
+					double targetM = amp1 * Math.Sin(age * 0.014 + fx.seed * 6.2831853)
+					               + amp2 * Math.Sin(age * 0.030 + fx.seed * 11.0)
+					               + driftM;
+					targetM = Math.Max(-limM, Math.Min(limM, targetM));
+					double target = targetM / Math.Max(Rmax, 1.0);
+					fx.sOff += (target - fx.sOff) * Math.Min(1.0, effDt * 0.15);
 					if (fx.dissolving || !fx.manual)
 					{
-						fx.strength -= dt / (fx.dissolving ? 2.5 : 150.0);
+						// 消散 2.5s→8s：与 10s 形成动画节奏对称，rope-out 缓慢回缩
+						fx.strength -= dt / (fx.dissolving ? 8.0 : 150.0);
 					}
 					if (fx.strength <= 0.0)
 					{
@@ -2177,7 +2402,8 @@ public class WeatherSystem
 					}
 					else
 					{
-						fx.phase = Math.Min(1.0, fx.phase + dt / 3.0);
+						// 龙卷形成动画 3s→10s：漏斗从云底缓慢垂落到地面，观感更从容
+						fx.phase = Math.Min(1.0, fx.phase + dt / 10.0);
 					}
 				}
 				// 现实配额制（phenomenaRealism，现实性审计）：一生只产 tornadoQuota 个
@@ -2186,8 +2412,9 @@ public class WeatherSystem
 				bool canSpawnTornado = (tornadoQuota < 0)
 					? (tornadoes.Count < 4)
 					: (tornadoQuota > 0 && tornadoes.Count < 2);
-				// 刷新频率随母体强度：弱超单产龙卷更稀、强超单更密（现实 EF 强度与母体强度相关）。
-				double tornadoRate = (tornadoQuota < 0) ? 60.0 : (3.0 + category);
+				// 刷新频率：原 (3+category)/秒 或 60/秒 过快（一瞬间涌出配额），
+				// 统一改为 0.1/秒 ≈ 每 10 秒最多 1 个，与 10s 形成动画节奏一致
+				double tornadoRate = 0.1;
 				if (canSpawnTornado && Roll(tornadoRate, dt, 2654435761u))
 				{
 					if (tornadoQuota > 0)
@@ -2200,7 +2427,7 @@ public class WeatherSystem
 					fx.dissolving = false;
 					fx.manual = false;                  // 自然触发按寿命衰减
 					fx.variant = DeriveTornadoVariant(fx);   // 类型自动派生（同 AddTornado，含多涡/卫星/gustnado/陆龙卷）
-					RandomPosAvoid(fx, 0.9, true);   // 随机 + 防重叠
+					RandomPosAvoid(fx, 0.50, true);   // 随机 + 防重叠（生成在母体内 ±0.50 CloudR）
 					tornadoes.Add(fx);
 				}
 				tornadoStrength = 0.0;
@@ -2654,12 +2881,12 @@ public class WeatherSystem
 		double k = 1.0;
 		switch (fx.variant)
 		{
-			case 1: k = 2.2; break;    // 楔形：宽实墙
-			case 2: k = 0.4; break;    // 绳状：细长
-			case 3: k = 1.3; break;    // 水龙卷：水雾柱略宽
-			case 4: k = 0.7; break;    // 陆龙卷：细尘柱
-			case 5: k = 0.85; break;   // 多涡旋：主涡略细
-			case 7: k = 0.7; break;    // gustnado：矮小尘旋
+			case 1: k = 2.8; break;    // 楔形：宽实墙（>1km，El Reno 4.2km）
+			case 2: k = 0.25; break;   // 绳状：数十米
+			case 3: k = 0.28; break;   // 水龙卷：AMS 漏斗直径几米~100m
+			case 4: k = 0.5; break;    // 陆龙卷：细尘柱
+			case 5: k = 1.00; break;   // 多涡旋：宽母涡包 2-6 子涡
+			case 7: k = 0.4; break;    // gustnado：WMO 浅尘旋无凝结漏斗
 		}
 		double pw = TornadoPeakWind(fx);
 		if (pw > TornadoEf5Wind)
@@ -2673,7 +2900,7 @@ public class WeatherSystem
 	// 与渲染端地面漏斗半径同源（Rmax×0.024×1.6 ≈ ×0.038），风场 / EF / 卷入判定共用。
 	public double TornadoCoreR(FxInst fx)
 	{
-		return Math.Max(TornadoRefR * 0.038 * TornadoSizeK(fx), 30.0);
+		return Math.Max(TornadoRefR * 0.016 * TornadoSizeK(fx), 12.0);
 	}
 
 	// 尺度标签（HUD/雷达预报）：≥500m 超巨型、≥250m 大型。

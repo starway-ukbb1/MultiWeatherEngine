@@ -6,3 +6,11 @@ lib/
 *.manifest
 MultiWeatherEngine/MultiWeatherEngine
 MultiWeatherEngine/MultiWeatherEngine.manifest
+
+# Unity 编辑器缓存与本地设置
+ShaderBundleProject/Library/
+ShaderBundleProject/Logs/
+ShaderBundleProject/Temp/
+ShaderBundleProject/UserSettings/
+ShaderBundleProject/obj/
+

@@ -44,6 +44,17 @@ public class TyphoonConfig
 
 	public int cloudPuffs = 1100;
 
+	// 3D 体积云（预览器 raymarching 移植）参数：
+	// volumeTilt = 视角倾角（0=卫星俯视，90=侧视掠射），尘卷风固定 72° 不受此项影响；
+	// volumeSteps = raymarch 采样步数（低配可降到 20）。
+	// 云体尺度已固化为 StormShaderCloud.CloudRho = 0.84（3/10 现实尺度），不再作为运行时倍率。
+	// volumeSectionMode = 互斥剖面模式：关=全侧面，开=全剖面（不再按距离自动切换）。
+	// rainfall = 全局降雨量倍率（0~3，供设置页与 StarwayWeatherAPI 读写）。
+	public float volumeTilt = 90f;
+	public int volumeSteps = 36;
+	public bool volumeSectionMode = false;
+	public float rainfall = 1.0f;
+
 	public int rainDrops = 1700;
 
 	public double cloudOpacity = 0.95;
@@ -162,6 +173,14 @@ public class TyphoonConfig
 		{
 			Debug.LogWarning((object)("[Typhoon] config: " + ex.Message));
 		}
+		ApplyVolumeParams();
+	}
+
+	public static void ApplyVolumeParams()
+	{
+		StormShaderCloud.TiltDeg = Mathf.Clamp(I.volumeTilt, 0f, 90f);
+		StormShaderCloud.Steps = Mathf.Clamp(I.volumeSteps, 12, 48);
+		StormShaderCloud.SectionMode = I.volumeSectionMode;
 	}
 
 	// 设置页保存（用户：在设置里加入自己的设置项）：设置页改动字段后写回 json。
@@ -177,6 +196,10 @@ public class TyphoonConfig
 		catch (Exception ex)
 		{
 			Debug.LogWarning((object)("[Typhoon] config save: " + ex.Message));
+		}
+		finally
+		{
+			ApplyVolumeParams();
 		}
 	}
 }

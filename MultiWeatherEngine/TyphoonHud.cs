@@ -80,7 +80,7 @@ public class TyphoonHud : MonoBehaviour
 
 		if (!has)
 		{
-			UiTheme.TextBold(new Rect(px, py, iw, 18f * s), "星程气象", Mathf.RoundToInt(13f * s), UiTheme.Text);
+			UiTheme.TextBold(new Rect(px, py, iw, 18f * s), "starway-weather", Mathf.RoundToInt(13f * s), UiTheme.Text);
 			UiTheme.DrawText(new Rect(px, py + 22f * s, iw, 16f * s), "未选中系统 · 在左下列表点选或按 [F6] 召唤", Mathf.RoundToInt(11f * s), UiTheme.A(UiTheme.Text, 0.6f));
 			return;
 		}

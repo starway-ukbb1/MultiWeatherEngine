@@ -133,6 +133,7 @@ public class TyphoonManager : MonoBehaviour
 		NaturalSpawn(gameDt);
 		CheckWorldChange();
 		TryMergeAll();
+		AdvanceMerges(Math.Min(gameDt, 0.4));
 		ProbePlayer();
 		CheckDebrisImpacts();
 		ApplyShake();
@@ -1154,7 +1155,22 @@ public class TyphoonManager : MonoBehaviour
 		}
 	}
 
-	// ===== 合并：大吞小（ 加合并动画：不再瞬间移除） =====
+	// ===== 真实化合并：大尺度涡旋 Fujiwhara 四阶段 / 对流系统入流卷吸 =====
+	// 唯一长度口径 Rv = StormShaderCloud.BoundRadius（体积云场外缘），不再用 Router。
+	// 依据：Brand 1970 / Dong & Neumann 1983（捕获 ~1340 km）、Wang & Holland 1995
+	// (MAS ~1000 km / MMS 150–300 km)、Ritchie & Holland 1993（强弱悬殊仅环流吞并）、
+	// Flournoy 2022 / 侯淑梅 2020（对流合并 10–30 km 云桥）。
+	private static bool IsVortexStorm(StormType t)
+	{
+		return t == StormType.Typhoon || t == StormType.ExtratropicalCyclone
+			|| t == StormType.PolarVortex || t == StormType.Megastorm;
+	}
+	private static bool IsConvectiveStorm(StormType t)
+	{
+		return t == StormType.Cell || t == StormType.Multicell || t == StormType.Supercell
+			|| t == StormType.SquallLine || t == StormType.MCS || t == StormType.Derecho;
+	}
+
 	private void TryMergeAll()
 	{
 		for (int i = 0; i < systems.Count; i++)
@@ -1163,91 +1179,310 @@ public class TyphoonManager : MonoBehaviour
 			{
 				WeatherSystem a = systems[i];
 				WeatherSystem b = systems[j];
-				if (a == null || b == null || !a.active || !b.active || (Object)(object)a.planet != (Object)(object)b.planet)
-				{
-					continue;
-				}
+				if (a == null || b == null || !a.active || !b.active || (Object)a.planet != (Object)b.planet) continue;
+				if (a.mergeAnimT >= 0.0 || b.mergeAnimT >= 0.0 || a.mergeRecomb > 0.0 || b.mergeRecomb > 0.0) continue;
+				if (a.dissolving || b.dissolving || a.stage == 2 || b.stage == 2) continue;
 				double ang = Math.Abs(WeatherSystem.WrapPi(a.centerAngle - b.centerAngle));
 				double dist = ang * a.planet.Radius;
-				// 合并判定放宽：1.2×(Ra+Rb)（边缘刚接触触发）。
-				// 台风吞噬整个区域（用户：有自然风暴在台风内部都不合并）：任一系统
-				// 是台风时，合并距离用台风 Router×0.9（Router=Rmax×9，整个台风影响区域）——
-				// 风暴进入台风区域即被吞；非台风仍用 1.2×(Ra+Rb)。
-				double mergeDist;
-				if (a.type == StormType.Typhoon)
-				{
-					mergeDist = a.Router * 0.9;
-				}
-				else if (b.type == StormType.Typhoon)
-				{
-					mergeDist = b.Router * 0.9;
-				}
-				else
-				{
-					mergeDist = (a.Rmax + b.Rmax) * 1.2;
-				}
-				if (dist > mergeDist)
-				{
-					continue;
-				}
+				double rvA = StormShaderCloud.BoundRadius(a);
+				double rvB = StormShaderCloud.BoundRadius(b);
+				double rvSum = rvA + rvB;
+				bool vortexPair = IsVortexStorm(a.type) && IsVortexStorm(b.type);
+				// 涡旋捕获 2.0(RvA+RvB)；对流/混合对按云场接触或 1.2(Ra+Rb)
+				double trigger = vortexPair ? (2.0 * rvSum) : Math.Max(1.0 * rvSum, 1.2 * (a.Rmax + b.Rmax));
+				if (dist > trigger) continue;
+
 				WeatherSystem big = (a.Rmax >= b.Rmax) ? a : b;
 				WeatherSystem small = (a.Rmax >= b.Rmax) ? b : a;
-				// 合并动画：正在合并中的系统不再参与新合并。
-				if (small.mergeAnimT >= 0.0 || big.mergeAnimT >= 0.0)
+				double ratio = Math.Min(a.Rmax, b.Rmax) / Math.Max(1.0, Math.Max(a.Rmax, b.Rmax));
+				if (vortexPair)
 				{
-					continue;
-				}
-				// 启动合并动画：small 向 big 靠近 + 渐隐（3 秒后移除）。
-				small.mergeTarget = big;
-				small.mergeMode = (big.type == StormType.Typhoon) ? 1 : 0;   // 台风吞噬=拆散飞向台风
-				small.mergeAnimT = 0.0;
-				if (big.type == StormType.Typhoon && small.type == StormType.Typhoon)
-				{
-					// 双台风合并：双方粒子互相靠近中点、重组新台风（big 保留吸收 small）。
-					small.mergeMode = 2;
-					big.mergeMode = 2;
+					small.mergeTarget = big;
 					big.mergeTarget = small;
+					small.mergeIsAbsorbed = true;
+					big.mergeIsAbsorbed = false;
+					small.mergeMode = 3;
+					big.mergeMode = 3;
+					small.mergePhase = 0;
+					big.mergePhase = 0;
+					small.mergeAnimT = 0.0;
 					big.mergeAnimT = 0.0;
-					big.mergeMidAng = small.mergeMidAng = WeatherSystem.WrapPi((big.centerAngle + small.centerAngle) * 0.5);
+					small.mergeStartDist = dist;
+					big.mergeStartDist = dist;
+					small.mergeDualEye = (ratio > 0.72);   // 等强双台风：核心并合后双眼并存
+					big.mergeDualEye = (ratio > 0.72);
+					small.mergeRecombGain = 1.0;
+					big.mergeRecombGain = 1.0;
+					// 加权质心角（Rmax² 代理涡旋质量）
+					double wa = a.Rmax * a.Rmax, wb = b.Rmax * b.Rmax;
+					double ux = Math.Cos(a.centerAngle) * wa + Math.Cos(b.centerAngle) * wb;
+					double uy = Math.Sin(a.centerAngle) * wa + Math.Sin(b.centerAngle) * wb;
+					big.mergeMidAng = small.mergeMidAng = Math.Atan2(uy, ux);
+					Msg(WeatherSystem.TypeName(small.type) + " 与 " + WeatherSystem.TypeName(big.type)
+						+ " 进入 Fujiwhara 捕获互旋（间距 " + (dist / 1000.0).ToString("0.#") + " km）");
+					return;
 				}
-				// 合并增强递减 + 上限（防无限加强）：越吞越少，且不超基准 3x/2x。
-				big.mergeCount++;
-				double gain = 1.0 / (1.0 + big.mergeCount * 0.6);
-				big.Rmax = Math.Min(big.Rmax * (1.0 + 0.12 * gain), big.rmaxBase * 3.0);
-				big.Router = big.Rmax * 9.0;
-				big.Vmax = Math.Min(big.Vmax * (1.0 + 0.08 * gain), big.vmaxBase * 2.0);
-				big.MarkWindCirclesDirty();   // 合并改 Rmax/Router → 风圈缓存失效
-				// 修复： 强度平滑后风场用 vmaxDisplay，合并增强直接改 Vmax
-				// 不生效（回归）。同步 vmaxTarget → display 平滑爬升 3 秒呈现合并增强。
-				// 审查二轮：同步 vmaxTargetBase（原漏同步 → 能量驱动公式下一帧把
-				// 合并 +8% 风速抹回旧档位基准，功能回归）+ 合并回补能量 max(70)（重组新生
-				// 语义，🟡-13）。
-				big.vmaxTargetBase = big.Vmax;
-				big.vmaxTarget = big.Vmax;
-				big.intensity = 1.0;
-				big.stage = 1;
-				big.energy = Math.Max(big.energy, 70.0);
-				Msg(WeatherSystem.TypeName(small.type) + " 被 " + WeatherSystem.TypeName(big.type) + " 吞并（合并增强 #" + big.mergeCount + "）");
-				break;
+				// 对流系统 / 混合对：入流卷吸短流程，不互旋、不瞬时增强
+				small.mergeTarget = big;
+				small.mergeIsAbsorbed = true;
+				big.mergeIsAbsorbed = false;
+				small.mergeMode = 4;
+				small.mergePhase = 0;
+				small.mergeAnimT = 0.0;
+				small.mergeStartDist = dist;
+				Msg(WeatherSystem.TypeName(small.type) + " 被 " + WeatherSystem.TypeName(big.type) + " 入流卷吸并合");
+				return;
 			}
 		}
-		// 合并动画完成清理：被吞方（mode 0/1）移除；双台风（mode 2）big 保留、重置状态。
-		for (int k = systems.Count - 1; k >= 0; k--)
+	}
+
+	// 合并阶段按帧化时间推进（时间加速下恒 ≥30 帧可见）；增强只在重组窗口渐进施加。
+	private void AdvanceMerges(double animDt)
+	{
+		if (animDt <= 0.0) return;
+		for (int i = systems.Count - 1; i >= 0; i--)
 		{
-			WeatherSystem s = systems[k];
-			if (s.mergeAnimT >= 1.0)
+			WeatherSystem s = systems[i];
+			if (s == null || !s.active) continue;
+			if (s.mergeAnimT >= 0.0)
 			{
-				if (s.mergeMode == 2)
+				if (s.mergeMode == 3 && s.mergeIsAbsorbed) AdvanceVortexMerge(s, animDt);
+				else if (s.mergeMode == 4 && s.mergeIsAbsorbed) AdvanceConvectiveMerge(s, animDt);
+				else if (s.mergeMode != 3 && s.mergeMode != 4 && s.mergeAnimT >= 1.0)
 				{
-					s.mergeAnimT = -1.0;
-					s.mergeTarget = null;
-				}
-				else
-				{
-					RemoveSystem(s);
+					if (s.mergeMode == 2) { s.mergeAnimT = -1.0; s.mergeTarget = null; }
+					else RemoveSystem(s);
 				}
 			}
+			if (s.mergeRecomb > 0.0) AdvanceRecomb(s, animDt);
 		}
+	}
+
+	private void AdvanceVortexMerge(WeatherSystem small, double animDt)
+	{
+		WeatherSystem big = small.mergeTarget;
+		if (big == null || !big.active || small.planet == null) { small.mergeAnimT = -1.0; return; }
+		double R = small.planet.Radius;
+		double da = WeatherSystem.WrapPi(small.centerAngle - big.centerAngle);
+		double dist = Math.Abs(da) * R;
+		double rvSum = StormShaderCloud.BoundRadius(small) + StormShaderCloud.BoundRadius(big);
+		double dBridge = 1.0 * rvSum;
+		double dCore = 0.40 * rvSum;
+		double wa = big.Rmax * big.Rmax, wb = small.Rmax * small.Rmax, wsum = Math.Max(1.0, wa + wb);
+		double dir = Math.Sign(da);
+
+		if (small.mergePhase <= 0)
+		{
+			// 阶段0 捕获互旋：绕加权质心气旋式互旋 + 缓慢径向收敛（不淡出、不增强）
+			// 角速度随距离缩小放大 2–4×（包澄澜 1986），Brand 1970 回归式量级
+			double orbitRate = Math.Min(0.35, 0.08 * Math.Pow(Math.Max(1.0, small.mergeStartDist / Math.Max(dist, 1.0)), 1.2));
+			double orbitStep = orbitRate * animDt;
+			double redAng = Math.Min(Math.Abs(da), (0.065 * rvSum * animDt) / Math.Max(R, 1.0));
+			small.centerAngle -= dir * redAng * (wa / wsum) + orbitStep;
+			big.centerAngle += dir * redAng * (wb / wsum) + orbitStep;
+			small.mergeAnimT += animDt / 16.0;
+			if (dist <= dBridge)
+			{
+				small.mergePhase = 1; big.mergePhase = 1;
+				small.mergeAnimT = 0.0; big.mergeAnimT = 0.0;
+			}
+		}
+		else if (small.mergePhase == 1)
+		{
+			// 阶段1 云桥丝状化：弱方失对流组织、切向螺旋卷入并渐隐
+			double orbitRate = Math.Min(0.50, 0.13 * Math.Pow(Math.Max(1.0, small.mergeStartDist / Math.Max(dist, 1.0)), 1.2));
+			double orbitStep = orbitRate * animDt;
+			double redAng = Math.Min(Math.Abs(da), (0.10 * rvSum * animDt) / Math.Max(R, 1.0));
+			small.centerAngle -= dir * redAng * (wa / wsum) + orbitStep;
+			big.centerAngle += dir * redAng * (wb / wsum) + orbitStep;
+			small.mergeAnimT += animDt / 9.0;
+			if (dist <= dCore)
+			{
+				small.mergePhase = 2; big.mergePhase = 2;
+				small.mergeAnimT = 0.0; big.mergeAnimT = 0.0;
+			}
+		}
+		else
+		{
+			// 阶段2 核心并合：弱方沿球面弧线卷入强方，完成后移除并启动重组窗口
+			small.mergeAnimT += animDt / 4.0;
+			if (small.mergeAnimT >= 1.0)
+			{
+				if (big.mergeDualEye && small.mergeDualEyeHold < 3.0)
+				{
+					// Ellen–Fran 1970：环流合并后两个眼仍并存互旋一小段
+					small.mergeDualEyeHold += animDt;
+					small.mergeAnimT = 0.99;
+					return;
+				}
+				FinalizeVortexMerge(small, big);
+				return;
+			}
+		}
+		big.mergeAnimT = small.mergeAnimT;
+		big.mergePhase = small.mergePhase;
+	}
+
+	private void FinalizeVortexMerge(WeatherSystem small, WeatherSystem big)
+	{
+		double ratio = small.Rmax / Math.Max(1.0, big.Rmax);
+		big.mergeCount++;
+		double gain = 1.0 / (1.0 + big.mergeCount * 0.6);
+		// 等强核心合并才给外核心扩张 + 延后强度微调；悬殊走环流吞并（几乎不增强）
+		big.mergeRecombGain = (ratio > 0.4) ? (1.0 + 0.14 * gain) : 1.04;
+		big.mergeRecombVmaxGain = (ratio > 0.4) ? (1.0 + 0.06 * gain) : 1.0;
+		big.mergeRmaxStart = big.Rmax;
+		big.mergeVmaxStart = big.Vmax;
+		big.mergeRecomb = 0.0001;
+		big.mergePhase = 3;
+		big.mergeAnimT = -1.0;
+		big.mergeTarget = null;
+		big.mergeDualEye = false;
+		Msg(WeatherSystem.TypeName(small.type) + " 与 " + WeatherSystem.TypeName(big.type)
+			+ " 核心并合（重组扩张 #" + big.mergeCount + "，强度比 " + ratio.ToString("0.00") + "）");
+		RemoveSystem(small);
+	}
+
+	private void AdvanceConvectiveMerge(WeatherSystem small, double animDt)
+	{
+		WeatherSystem big = small.mergeTarget;
+		if (big == null || !big.active) { small.mergeAnimT = -1.0; return; }
+		double dur = Math.Min(6.0, 3.0 + 3.0 * Math.Min(1.0, small.mergeStartDist / 20000.0));
+		small.mergeAnimT += animDt / dur;
+		if (small.mergeAnimT >= 1.0)
+		{
+			double ratio = small.Rmax / Math.Max(1.0, big.Rmax);
+			if (ratio > 0.5)
+			{
+				// 量级相近的对流系统并合：仅小幅外核心扩张，无瞬时风速跳变
+				big.mergeCount++;
+				big.mergeRmaxStart = big.Rmax;
+				big.mergeVmaxStart = big.Vmax;
+				big.mergeRecombGain = 1.08;
+				big.mergeRecombVmaxGain = 1.0;
+				big.mergeRecomb = 0.0001;
+				big.mergePhase = 3;
+			}
+			Msg(WeatherSystem.TypeName(small.type) + " 并入 " + WeatherSystem.TypeName(big.type) + "（入流卷吸）");
+			RemoveSystem(small);
+		}
+	}
+
+	private void AdvanceRecomb(WeatherSystem s, double animDt)
+	{
+		s.mergeRecomb += animDt / 12.0;   // 重组窗口 10–15 s，帧化可见
+		double t = Math.Min(1.0, s.mergeRecomb);
+		t = t * t * (3.0 - 2.0 * t);       // smoothstep
+		s.Rmax = Math.Min(s.mergeRmaxStart * (1.0 + (s.mergeRecombGain - 1.0) * t), s.rmaxBase * 3.0);
+		s.Vmax = Math.Min(s.mergeVmaxStart * (1.0 + (s.mergeRecombVmaxGain - 1.0) * t), s.vmaxBase * 2.0);
+		s.Router = s.Rmax * 9.0;
+		s.vmaxTargetBase = s.Vmax;
+		s.vmaxTarget = s.Vmax;
+		s.intensity = 1.0;
+		s.stage = 1;
+		s.energy = Math.Max(s.energy, 70.0);
+		s.MarkWindCirclesDirty();
+		if (s.mergeRecomb >= 1.0)
+		{
+			s.mergeRecomb = 0.0;
+			s.mergePhase = 0;
+			s.mergeMode = 0;
+			s.mergeTarget = null;
+			s.mergeRecombGain = 1.0;
+			s.mergeRecombVmaxGain = 1.0;
+			if (IsConvectiveStorm(s.type) && s.mergeCount >= 2) TryMergeSplitCycle(s);
+		}
+	}
+
+	// 次级系统生成：绕开 SpawnSystem 的「禁止生成在已有风暴区域」避让（次级本就由母体派生）。
+	private WeatherSystem SpawnSecondary(WeatherSystem parent, StormType type, double angle, double radiusK)
+	{
+		if (parent == null || parent.planet == null || systems.Count >= MaxSystems) return null;
+		WeatherSystem sys = new WeatherSystem();
+		sys.seed = UnityEngine.Random.Range(1, 100000);
+		sys.Configure(type, parent.planet, angle, 0);
+		sys.Rmax *= radiusK;
+		sys.rmaxBase = sys.Rmax;
+		sys.Router = sys.Rmax * 9.0;
+		sys.vmaxTargetBase = sys.Vmax;
+		sys.vmaxTarget = sys.Vmax;
+		sys.stage = 1;
+		sys.energy = 55.0;
+		sys.intensity = 0.8;
+		sys.MarkWindCirclesDirty();
+		systems.Add(sys);
+		CreateRenderer(sys);
+		return sys;
+	}
+
+	// 对流系统崩溃爆次级单体：残留阵风锋在锋前 0.3–1.2 CloudR（≈3–15 km 游戏）触发 1–3 个短命单体。
+	// 真实：MCS/飑线衰亡后冷池/阵风锋可脱离母体维持 >4h 并持续触发新对流（Colorado 1993；
+	// Amazon ATTO 2024）。台风无地面冷池，禁用（仅填塞开槽）。
+	public void TryBreakupSpawn(WeatherSystem s)
+	{
+		if (s == null || !IsConvectiveStorm(s.type) || s.planet == null) return;
+		if (UnityEngine.Random.value > 0.75f) return;   // 冷池过强会切断暖湿入流，不必然爆新单体
+		double cloudR = StormShaderCloud.CloudRadius(s);
+		int n = 1 + (int)(UnityEngine.Random.value * 2.0);
+		double sign = (UnityEngine.Random.value < 0.5f) ? 1.0 : -1.0;
+		for (int k = 0; k < n; k++)
+		{
+			double leadM = (0.3 + 0.9 * UnityEngine.Random.value) * cloudR * sign;
+			double ang = s.centerAngle + leadM / Math.Max(s.planet.Radius, 1000.0);
+			StormType nt = (s.type == StormType.Cell) ? StormType.Cell : StormType.Multicell;
+			SpawnSecondary(s, nt, ang, 0.45 + 0.25 * UnityEngine.Random.value);
+		}
+		Msg("残留阵风锋触发 " + n + " 个次级对流单体");
+	}
+
+	// 循环式龙卷家族（Adlerman & Droegemeier；VORTEX2 2010 间隔 17–47 min）：
+	// 旧中气旋被阻塞时旧龙卷 rope-out，前侧新生一个。
+	public void TryCyclicTornado(WeatherSystem s)
+	{
+		if (s == null || s.type != StormType.Supercell || s.stage != 1 || s.tornadoes.Count == 0) return;
+		if (UnityEngine.Random.value > 0.6f) return;
+		WeatherSystem.FxInst old = s.tornadoes[0];
+		old.dissolving = true;
+		old.manual = false;
+		if (s.AddTornado())
+		{
+			WeatherSystem.FxInst nf = s.tornadoes[s.tornadoes.Count - 1];
+			nf.sOff = Math.Max(-0.65, Math.Min(0.65, old.sOff + 0.20));
+			nf.phase = 0.0;
+		}
+	}
+
+	// 超级单体 RM/LM 分裂（Klemp & Wilhelmson 1978）：低概率生成短命左移反气旋弱单体，不产龙卷。
+	public void TryStormSplit(WeatherSystem s)
+	{
+		if (s == null || s.type != StormType.Supercell || s.planet == null) return;
+		if (UnityEngine.Random.value > 0.25f) return;
+		double leadM = 2.4 * StormShaderCloud.BoundRadius(s);
+		double ang = s.centerAngle + leadM / Math.Max(s.planet.Radius, 1000.0);
+		WeatherSystem lm = SpawnSecondary(s, StormType.Supercell, ang, 0.55);
+		if (lm != null)
+		{
+			lm.energy = 40.0;
+			Msg("超级单体分裂：生成短命左移反气旋单体");
+		}
+	}
+
+	// 合并—分裂循环：合并两次以上的对流系统结构不稳定，再次分裂回多个单体。
+	private void TryMergeSplitCycle(WeatherSystem s)
+	{
+		if (s == null || !IsConvectiveStorm(s.type) || s.planet == null) return;
+		if (UnityEngine.Random.value > 0.45f) return;
+		double rv = StormShaderCloud.BoundRadius(s);
+		for (int k = -1; k <= 1; k += 2)
+		{
+			double ang = s.centerAngle + (1.1 * rv * k) / Math.Max(s.planet.Radius, 1000.0);
+			SpawnSecondary(s, StormType.Multicell, ang, 0.5);
+		}
+		s.Rmax *= 0.85;
+		s.Router = s.Rmax * 9.0;
+		s.rmaxBase = s.Rmax;
+		s.MarkWindCirclesDirty();
+		Msg(WeatherSystem.TypeName(s.type) + " 合并后结构不稳定，再次分裂");
 	}
 
 	private void HandleInput()
@@ -1377,6 +1612,15 @@ public class TyphoonManager : MonoBehaviour
 		r.Rebuild();
 		r.spawnAnimT = 0f;   // 生成动画：云粒子从透明渐入（2 秒）
 		renderers.Add(r);
+	}
+
+	// StarwayWeatherAPI：清空全部风暴并同步销毁渲染器
+	public void ClearAllSystems()
+	{
+		for (int i = systems.Count - 1; i >= 0; i--)
+		{
+			RemoveSystem(systems[i]);
+		}
 	}
 
 	private void RemoveSystem(WeatherSystem sys)

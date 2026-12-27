@@ -77,9 +77,17 @@ public class StormRenderer : MonoBehaviour
 	private RenderSet far;
 	private RenderSet A; // active set used by the build functions
 
-	// 渲染架构 B：shader 程序噪声云（mwe_shaders bundle 存在时替换 canopy/cloud 粒子云体；
-	// 附属现象/雨/天空仍走原路径。bundle 缺失 = null → 完整回退粒子云）。
+	// 渲染架构 C：3D 体积云 raymarching（预览器精确移植）。mwe_shaders bundle 存在时
+	// 彻底关闭原 canopy/cloud 粒子云与天空灰布，只保留雨/龙卷/下暴等附属现象。
+	// bundle 缺失 = null → 完整回退粒子云（安全降级）。
 	internal StormShaderCloud shaderCloud;
+	internal StormBillboard billboard;
+	internal StormVortexCloud vortexCloud;
+	internal StormDownburstCloud downburstCloud;
+	private float cutBlend; // 0=全侧面 → 1=全剖面（设置页互斥切换，阻尼过渡不突兀）
+	// 性能：仅跳过投影 <8px 的亚像素云盘（视觉不可辨）；风暴数量不设上限，
+	// 由各风暴自身的屏外剔除 + 矩形 quad 填充率优化承担（用户硬要求：数量无限制）
+	private const float MinCloudPx = 8f;
 
 	private Texture2D atlas;
 	private Texture2D whiteTex;
@@ -138,19 +146,15 @@ public class StormRenderer : MonoBehaviour
 
 	// 固化 — 置顶机制(材质 ZTest/queue/sorting，恒开；far 深度=近裁剪2%本就最前)。
 	public const int ZTestAlways = 0;
-	public const int ZTestNormal = 4;
 	public const int TopQueueCloud = 3500;
 	public const int TopQueueSky = 3400;
 	public const int TopSortingBase = 3500;
 
-	// 固化 — far 台风参数。F3/F4 实时调大小，F5 切换粗细步进(±1/±0.01)。
-	public static float farSizeScale = 1.5f;     // 大小倍率(默认 1.5x，用户确认完美)
-	public static bool farSizeFine = false;     // F5：false=粗(±1) true=细(±0.01)
-	public static float farTilt = 0f;           // 绕视线轴倾斜(弧度, 正=左；默认 0 用户要求去掉左倾)
-	public static float farDepthFrac = 0.012f;  // billboard 深度占近-远裁剪比例(保留字段，未参与计算)
+	// 固化 — far 台风大小倍率(默认 1.5x，用户确认完美)
+	public static float farSizeScale = 1.5f;
 
-	// 下击暴流排线宽（Rmax 倍数，用户实测固化 0.3）。
-	public static float downburstGap = 0.3f;
+	// 下击暴流排线宽（CloudR 倍数，原 0.3Rmax ÷ 2.8 = 0.107）。
+	public static float downburstGap = 0.107f;
 
 	// 雨滴形状（用户实测固化：长 0.05、宽 0.1 短细雨丝）。
 	public static float rainLenScale = 0.05f;       // 雨长倍率
@@ -201,10 +205,13 @@ public class StormRenderer : MonoBehaviour
 	private void Awake()
 	{
 		BuildAssets();
-		// 渲染架构 B：shader 云可用时挂 shader 渲染组件（Rebuild 据此清零粒子云体）
+		// 渲染架构 C：3D 体积云可用时挂 shader 渲染组件（Rebuild 据此清零粒子云体）
 		if (StormShaderCloud.Available)
 		{
 			shaderCloud = gameObject.AddComponent<StormShaderCloud>();
+			if (StormBillboard.Available) billboard = gameObject.AddComponent<StormBillboard>();
+			if (StormVortexCloud.Available) vortexCloud = gameObject.AddComponent<StormVortexCloud>();
+			if (StormDownburstCloud.Available) downburstCloud = gameObject.AddComponent<StormDownburstCloud>();
 		}
 	}
 
@@ -488,7 +495,7 @@ public class StormRenderer : MonoBehaviour
 	public void Rebuild()
 	{
 		TyphoonConfig i = TyphoonConfig.I;
-		// 渲染架构 B：shader 云生效时云体粒子清零（附属现象预留逻辑照旧）
+		// 渲染架构 C：3D 体积云生效时彻底清零 mod 自带的 canopy/cloud 粒子云体
 		bool sc = StormShaderCloud.Available;
 		canopyN = sc ? 0 : Mathf.Clamp(i.canopyPuffs, 0, 4000);
 		cloudN = sc ? 0 : Mathf.Clamp(i.cloudPuffs, 0, 4000);
@@ -624,6 +631,18 @@ public class StormRenderer : MonoBehaviour
 		if (shaderCloud != null)
 		{
 			shaderCloud.SetVisible(v);
+		}
+		if (billboard != null)
+		{
+			billboard.SetVisible(v);
+		}
+		if (vortexCloud != null)
+		{
+			vortexCloud.SetVisible(v);
+		}
+		if (downburstCloud != null)
+		{
+			downburstCloud.SetVisible(v);
 		}
 	}
 
@@ -801,7 +820,13 @@ public class StormRenderer : MonoBehaviour
 			SetVisibleAll(v: false);
 			return;
 		}
-		if (puffs == null || puffs.Length != Mathf.Clamp(TyphoonConfig.I.canopyPuffs, 0, 4000) + Mathf.Clamp(TyphoonConfig.I.cloudPuffs, 0, 4000))
+		// 渲染架构 C：3D 体积云生效时 canopyN/cloudN 被清零、puffs 长度为 0，
+		// 期望值必须同步为 0，否则每帧都会误判"粒子数变了"而触发完整 Rebuild
+		// （8 个数组分配 + 4 块 Mesh 全量重传 + ApplyTopMost）。
+		int wantPuffs = StormShaderCloud.Available
+			? 0
+			: Mathf.Clamp(TyphoonConfig.I.canopyPuffs, 0, 4000) + Mathf.Clamp(TyphoonConfig.I.cloudPuffs, 0, 4000);
+		if (puffs == null || puffs.Length != wantPuffs)
 		{
 			Rebuild();
 		}
@@ -1040,10 +1065,93 @@ public class StormRenderer : MonoBehaviour
 		A.backGO.transform.rotation = goRot;
 		A.frontGO.transform.rotation = goRot;
 		A.skyGO.transform.rotation = goRot;
-		// 渲染架构 B：shader 云 quad 与 backGO 同锚定（顶点相对风暴中心；far 预乘 farAbsS）
+		// 渲染架构 C：3D 体积云 quad 与 backGO 同锚定（顶点相对风暴中心；far 预乘 farAbsS）
+		// near/far 统一 identity 朝向，避免旧 near 独有的屏幕平面贴地旋转导致"near 跟随发歪、far 不歪"
+		// 云底距地高度：体积云/billboard 锚点原先固定在风暴中心（y=0 贴地），
+		// 逻辑 Hbase 完全未生效；现沿行星径向抬升 Hbase（仅云层使用，雨/现象仍按各自 Hbase）。
+		Vector3 cloudAnchor = anchor;
+		try
+		{
+			Double2 stormC = s.MergedStormC();
+			Double2 radial = stormC.normalized;
+			if (farAbs)
+			{
+				double wt = WorldTime.main.worldTime;
+				Double2 planetSolar = s.planet.GetSolarSystemPosition(wt);
+				Double2 rad = (planetSolar + (Double2)s.MergedStormC()) - planetSolar;
+				if (rad.magnitude > 1e-6)
+				{
+					rad /= rad.magnitude;
+					cloudAnchor += new Vector3((float)rad.x, (float)rad.y, 0f) * ((float)s.Hbase / 10000f);
+				}
+			}
+			else
+			{
+				Vector2 p0 = WorldView.ToLocalPosition(stormC);
+				Vector2 p1 = WorldView.ToLocalPosition(stormC + radial * 1000.0);
+				Vector2 gUp = p1 - p0;
+				if (gUp.sqrMagnitude > 1e-8f)
+				{
+					gUp.Normalize();
+					cloudAnchor += new Vector3(gUp.x, gUp.y, 0f) * (float)s.Hbase;
+				}
+			}
+		}
+		catch { }
+
 		if (shaderCloud != null)
 		{
-			shaderCloud.FrameUpdate(S, anchor, farAbs, farAbsS, layer, spawnAnimT);
+			// 投影尺寸与同屏数量上限：小于 8px 的云盘视觉不可辨却仍要跑满 raymarch，直接跳过
+			float halfScreenWorld;
+			HalfExtent(geoCam, out halfScreenWorld);
+			float quadEx = StormShaderCloud.CloudRadius(s) * StormShaderCloud.ShaderBoundQ
+				* (farAbs ? farAbsS / 10000f : 1f);
+			float projPx = quadEx / Mathf.Max(halfScreenWorld, 0.0001f) * (Screen.height * 0.5f);
+			bool useBB = StormBillboard.UseFor((int)s.type);
+			// 尘卷风 12 走统一涡柱（与龙卷同源），不再叠加主 3D 沙尘锥
+			bool useVortexDust = (s.type == StormType.DustDevil && vortexCloud != null);
+			if (projPx < MinCloudPx)
+			{
+				shaderCloud.SetVisible(false);
+				if (billboard != null) billboard.SetVisible(false);
+			}
+			else
+			{
+				// 侧视动态不明显的 9 类直接贴烘焙侧视贴图，零 raymarch；其余走 3D 体积云
+				if (useVortexDust)
+				{
+					shaderCloud.SetVisible(false);
+					if (billboard != null) billboard.SetVisible(false);
+				}
+				else if (useBB && billboard != null)
+				{
+					shaderCloud.SetVisible(false);
+					billboard.FrameUpdate(S, cloudAnchor, farAbs, farAbsS, layer, spawnAnimT, 0f);
+				}
+				else
+				{
+					if (billboard != null) billboard.SetVisible(false);
+					// 互斥模式（设置页切换，不再按距离自动切）：全侧面 uCut=0 / 全剖面 uCut=1。
+					// 切换时以指数阻尼 0↔1 连续收窄切片，避免瞬间跳变；far 缩放空间同样遵循设置。
+					float targetCut = StormShaderCloud.SectionMode ? 1f : 0f;
+					float damp = 1f - Mathf.Exp(-Mathf.Clamp(Time.deltaTime, 0f, 0.1f) * 2.4f);
+					cutBlend += (targetCut - cutBlend) * damp;
+					if (Mathf.Abs(targetCut - cutBlend) < 0.002f) cutBlend = targetCut;
+					shaderCloud.FrameUpdate(S, cloudAnchor, farAbs, farAbsS, layer, spawnAnimT, cutBlend);
+				}
+			}
+		}
+
+		// 统一涡柱 + 体积下击：合并动画(MergeFade)与消散(DissolveFade)必须同步渐隐，
+		// 否则风暴合并时被吞方的龙卷/下击会残留，与主体云淡出脱节
+		float fxAlpha = spawnAnimT * (float)S.DissolveFade() * S.MergeFade();
+		if (vortexCloud != null)
+		{
+			vortexCloud.FrameUpdate(S, anchor, alignOrigin, farAbs, farAbsS, layer, fxAlpha, fxAlpha);
+		}
+		if (downburstCloud != null)
+		{
+			downburstCloud.FrameUpdate(S, anchor, alignOrigin, farAbs, farAbsS, layer, fxAlpha, fxAlpha);
 		}
 
 		// 置顶机制（材质 ZTest/queue/sorting，恒开）不再每帧重设：这些值在
@@ -1063,12 +1171,22 @@ public class StormRenderer : MonoBehaviour
 
 	private void RenderSkyLayer(Camera cam, float half, float rs, bool align)
 	{
+		// 3D 体积云生效时关闭原天空灰布（眼洞/灰幕会盖住体积云与地面，不再需要）
+		if (StormShaderCloud.Available)
+		{
+			if (A.skyGO != null && A.skyGO.activeSelf)
+			{
+				A.skyGO.SetActive(false);
+			}
+			return;
+		}
 		try
 		{
 			WeatherSystem s = S;
 			s.ToStormFrame(camG, out var s2, out var h);
-			double num = Math.Abs(s2) / s.Rmax;
-			double num2 = Smooth01((4.6 - num) / 1.6);
+			// 以 CloudR 为唯一视觉半径：原 4.6/1.6 Rmax ÷ 2.8 = 1.64/0.57 CloudR
+			double num = Math.Abs(s2) / StormShaderCloud.CloudRadius(s);
+			double num2 = Smooth01((1.64 - num) / 0.57);
 			num2 *= 1.0 - WeatherSystem.Clamp01((h - s.Htop) / (s.Htop * 0.4));
 			if (num2 < 0.02)
 			{
@@ -1100,7 +1218,7 @@ public class StormRenderer : MonoBehaviour
 			// 强风暴(Vmax≥45m/s)中心 op→1 完全盖死（分不清天空与陆地）。
 			float str = Mathf.Clamp01((float)(s.Vmax / 45.0));
 			float maxOp = Mathf.Lerp((float)TyphoonConfig.I.skyOpacity * 0.5f, 1f, str);
-			float op = maxOp * (float)num2 * (float)S.MergeFade() * S.DissolveFade() * spawnAnimT;   // （终审🟡-9）补乘 spawnAnimT：天空穹顶生成时随云淡入（原生成瞬间灰布全亮跳变）
+			float op = maxOp * (float)num2 * (float)S.MergeFade() * S.CloudFade() * spawnAnimT;   // 台风分层崩溃：灰布随云体先退，雨幕仍用 DissolveFade 晚退
 			if (TyphoonConfig.I.tornadoObscure && obsc > 0.02f)
 			{
 				// 龙卷沙幕：穹顶浓度直接拉到接近不透明（能见度骤降的主体）
@@ -1281,14 +1399,15 @@ public class StormRenderer : MonoBehaviour
 			flashCooldown = Random.Range(1.4f, 6.5f) / (float)(num * (1.0 + lBoost * 2.0));   // 冷却缩短
 			flashTimer = 0.22f;
 			double num2 = ((Random.value < 0.5) ? (-1.0) : 1.0);
+			double vR = StormShaderCloud.CloudRadius(S);
 			if (lBoost > 0.05)   // 闪点向最近闪电风暴位置集中
 			{
-				double bs = S.lightningBursts[0].sOff * S.Rmax;
-				flashS = bs + num2 * S.Rmax * Random.Range(0.0f, 0.8f);
+				double bs = S.lightningBursts[0].sOff * vR;
+				flashS = bs + num2 * vR * Random.Range(0.0f, 0.286f);
 			}
 			else
 			{
-				flashS = num2 * S.Rmax * Random.Range(0.8f, 2.6f);
+				flashS = num2 * vR * Random.Range(0.286f, 0.929f);
 			}
 			flashH = S.Htop * Random.Range(0.15f, 0.6f);
 		}
@@ -1342,6 +1461,7 @@ public class StormRenderer : MonoBehaviour
 	private void BuildBack(float dt, float camHalf, float rs, bool align)
 	{
 		WeatherSystem s = S;
+		double vR = StormShaderCloud.CloudRadius(s);   // 全 mod 唯一视觉半径（CloudR = 0.84×Rmax）
 		visMul = ComputeVisMul(s);   // 云层粒子雾：本系统真实能见度→密/稀
 		// 龙卷粒子雾：玩家越深陷漏斗/碎屑区(tornadoObscure→1)，尘墙/碎屑/漏斗壁越密成墙。
 		float torObs = (TyphoonConfig.I.tornadoObscure ? TyphoonManager.tornadoObscure : 0f);
@@ -1499,7 +1619,7 @@ public class StormRenderer : MonoBehaviour
 				// 变宽 + 眼内被云填（眼壁崩塌）；消散期 → 眼结构消失变均匀云团，配合
 				// DissolveFade 整体渐隐——"眼先没了，风暴再散"的自然消散视觉（气象真实：
 				// 减弱台风眼壁置换/崩塌，眼会先消失）。
-				double eyeSharp = WeatherSystem.Clamp01((s.energy - 30.0) / 50.0);   // 30→0 眼没, 80→1 锐利
+				double eyeSharp = WeatherSystem.Clamp01((s.energy - 30.0) / 50.0) * (1.0 - s.collapseEye);   // 热机熄火：眼墙填塞先于整体消散
 				float num5 = (float)WeatherSystem.TyphoonEyeR(s.category);
 				// EWRC 眼径外扩（置换期眼壁向外扩展，复强后回缩——眼清晰度+眼径
 				// 双重表达"眼先糊后清"，复用能量→眼清晰度联动，玩家肉眼可见置换周期）。
@@ -1713,7 +1833,7 @@ public class StormRenderer : MonoBehaviour
 			}
 			if (flashPower > 0.001f)
 			{
-				double num11 = Math.Sqrt(WeatherSystem.Pow2((s2 - flashS) / (s.Rmax * 1.3)) + WeatherSystem.Pow2((h - flashH) / (s.Htop * 0.45)));
+				double num11 = Math.Sqrt(WeatherSystem.Pow2((s2 - flashS) / (StormShaderCloud.CloudRadius(s) * 0.464)) + WeatherSystem.Pow2((h - flashH) / (s.Htop * 0.45)));
 				float num12 = flashPower * (float)Math.Exp((0.0 - num11) * num11);
 				if (num12 > 0.002f)
 				{
@@ -1778,7 +1898,9 @@ public class StormRenderer : MonoBehaviour
 		// grow 太小整体隐藏：避免 phase=0 时全部圆盘塌缩在云底叠成大圆盘
 		// （"先出现在云底、长好后在地面"的观感错位，用户反馈"生成后突然变位置"）。
 		// 多实例遍历（数量限制解除 + 随机位置）：每龙卷独立锚点/强度/相位。
-		if (S != null && S.planet != null && num2 < A.backQuads)
+		// 统一涡柱生效时关闭旧 2D 圆盘列漏斗（保留螺旋/碎片/卷尘环作为动效点缀），
+		// 消除 2D 大喇叭口与 3D 单调漏斗重影；bundle 缺失则完整回退 2D 漏斗。
+		if (S != null && S.planet != null && num2 < A.backQuads && !StormVortexCloud.Available)
 		{
 			for (int fi = 0; fi < S.tornadoes.Count; fi++)
 			{
@@ -1845,7 +1967,7 @@ public class StormRenderer : MonoBehaviour
 					// 是固定 S 形（不扭动）；加时间项后蛇形翻卷动画真实。
 					if (ropeOut)
 					{
-						double sway = S.Rmax * 0.12 * Math.Sin(li * 0.9 + S.age * 2.0 + fx.seed * 20.0) * (1.0 - t);
+						double sway = vR * 0.043 * Math.Sin(li * 0.9 + S.age * 2.0 + fx.seed * 20.0) * (1.0 - t);
 						qc += new Vector2((float)sway, 0f);
 					}
 					float halfW = (float)rr;
@@ -1925,8 +2047,9 @@ public class StormRenderer : MonoBehaviour
 		// 地面尘土被吸起绕着底端旋转）。漏斗底部细尖只有 0.015Rmax（超单 9m）远看不可见，
 		// 卷尘环让"触地"在视觉上一目了然——底部始终贴地、尘粒绕底端翻卷。
 		// grow 太小整体隐藏（与漏斗/螺旋/碎片同一条件，形成/消散动画一致）。
-		// 多实例遍历。
-		if (S != null && S.planet != null && num2 < A.backQuads)
+		// 多实例遍历。统一涡柱生效时关闭全部 2D 龙卷粒子（卷尘环/螺旋/碎片），
+		// 涡柱 shader 自带螺旋肋纹 + 底部卷尘裙，避免 2D 粒子重影。
+		if (S != null && S.planet != null && num2 < A.backQuads && !StormVortexCloud.Available)
 		{
 			for (int fi = 0; fi < S.tornadoes.Count; fi++)
 			{
@@ -1972,8 +2095,8 @@ public class StormRenderer : MonoBehaviour
 		// 在漏斗半径范围内流动 + 整体来回摆动（螺旋动感）。
 		// grow 太小整体隐藏：避免 phase=0 时全部圆盘塌缩在云底叠成大圆盘
 		// （"先出现在云底、长好后在地面"的观感错位，用户反馈"生成后突然变位置"）。
-		// 多实例遍历。
-		if (S != null && S.planet != null && num2 < A.backQuads)
+		// 多实例遍历。纯 3D 涡柱路线下关闭 2D 螺旋粒子。
+		if (S != null && S.planet != null && num2 < A.backQuads && !StormVortexCloud.Available)
 		{
 			for (int fi = 0; fi < S.tornadoes.Count; fi++)
 			{
@@ -2017,8 +2140,8 @@ public class StormRenderer : MonoBehaviour
 		// 上升（模拟 EF5 级"车大小碎片空中飞"），土棕色调。
 		// grow 太小整体隐藏：避免 phase=0 时全部圆盘塌缩在云底叠成大圆盘
 		// （"先出现在云底、长好后在地面"的观感错位，用户反馈"生成后突然变位置"）。
-		// 多实例遍历。
-		if (S != null && S.planet != null && num2 < A.backQuads)
+		// 多实例遍历。纯 3D 涡柱路线下关闭 2D 碎片粒子。
+		if (S != null && S.planet != null && num2 < A.backQuads && !StormVortexCloud.Available)
 		{
 			for (int fi = 0; fi < S.tornadoes.Count; fi++)
 			{
@@ -2059,13 +2182,14 @@ public class StormRenderer : MonoBehaviour
 		}
 		// 尘卷风大改：细长旋转尘柱（晴空干燥热对流涡旋）——柱状核心 + 螺旋尘纹 + 触地卷尘环。
 		// 现实：直径 10-100m、高 10-1000m、强旋贴地尘柱。SFS 2D 侧视下用"扭转柱+螺旋尘纹"表现旋转。
-		if (S.type == StormType.DustDevil && S.planet != null && num2 < A.backQuads)
+		// 3D 体积云启用时关闭旧 2D 螺旋尘纹/卷尘粒子，消除与体积柱的双层重影；bundle 缺失才回退
+		if (!StormShaderCloud.Available && S.type == StormType.DustDevil && S.planet != null && num2 < A.backQuads)
 		{
 			Double2 stormC = S.MergedStormC();
 			Double2 radialP = stormC.normalized;
 			Double2 perpP = new Double2(0.0 - radialP.y, radialP.x);
 			double colH = S.Htop;
-			double colR = S.Rmax * 0.5;
+			double colR = vR * 0.179;
 			double spin = S.age * 6.0;
 			int layers = 16;
 			for (int li = 0; li < layers && num2 < A.backQuads; li++)
@@ -2112,13 +2236,14 @@ public class StormRenderer : MonoBehaviour
 			}
 		}
 		// 火焰风暴：上升火柱/烟羽（pyrocumulonimbus 火积雨云）——底部烈焰、中部浓烟、顶部砧状烟云。
-		if (S.type == StormType.Firestorm && S.planet != null && num2 < A.backQuads)
+		// 3D 体积云启用时关闭旧 2D 螺旋火/烟粒子，消除与体积柱的双层重影；bundle 缺失才回退
+		if (!StormShaderCloud.Available && S.type == StormType.Firestorm && S.planet != null && num2 < A.backQuads)
 		{
 			Double2 stormC = S.MergedStormC();
 			Double2 radialP = stormC.normalized;
 			Double2 perpP = new Double2(0.0 - radialP.y, radialP.x);
 			double colH = S.Htop;
-			double colR = S.Rmax * 0.6;
+			double colR = vR * 0.214;
 			double spin = S.age * 3.0;
 			int layers = 18;
 			for (int li = 0; li < layers && num2 < A.backQuads; li++)
@@ -2158,7 +2283,8 @@ public class StormRenderer : MonoBehaviour
 		// / — 附属下击暴流：亮灰粒子从云中垂直向下冲出，近地面向四周扩散。
 		// 形成动画：alpha × 实例相位（fx.phase）逐渐增强。
 		// 下暴多实例遍历（数量限制解除 + 随机位置）。
-		if (S != null && S.planet != null && num2 < A.backQuads)
+		// 体积下击暴流可用时关闭 2D 三层表现，bundle 缺失则完整回退。
+		if (S != null && S.planet != null && num2 < A.backQuads && !StormDownburstCloud.Available)
 		{
 			for (int fdi = 0; fdi < S.downbursts.Count; fdi++)
 			{
@@ -2170,8 +2296,16 @@ public class StormRenderer : MonoBehaviour
 				Double2 stormC = FxAnchor(S, fx);   // 实例锚点
 				Double2 radialP = stormC.normalized;                       // 行星径向（风暴中心方向）
 				Double2 perpP = new Double2(0.0 - radialP.y, radialP.x);   // 行星切向
-				double fall = (S.age * 0.9) % 1.0;
+				// 周期降速 0.9→0.45（2.2s/周期）：让"下冲→触地→环形尘墙外推"看得清
+				double fall = (S.age * 0.45) % 1.0;
 				double ph2 = fx.phase;
+				// 涡环模型（Ivan 1986）重力流锋速 U = 1.075√(g′h)：
+				// 冷池密度亏 ~5%×强度，冷池深度 h = 下冲源高，驱动触地环形出流半径与亮度
+				double poolH = S.Hbase + (S.Htop - S.Hbase) * 0.4;
+				double gPrime = 9.81 * 0.05 * fx.strength;
+				double gustFrontU = 1.075 * Math.Sqrt(gPrime * poolH);
+				Double2 viewDirG = stormC - camG;
+				viewDirG = viewDirG.magnitude > 1.0 ? viewDirG.normalized : perpP;
 			// //// — 下击暴流=连续气流 + 生命周期克隆 + 多排并排：
 			// ：8 波次 × 8 粒子，排线收窄到 1.0Rmax（粒子间距最小，密集一排）；
 			// 这套"多波次并排下落+触地掀开+渐隐"渲染器可复用于降雨（用户洞察）。
@@ -2193,7 +2327,8 @@ public class StormRenderer : MonoBehaviour
 				// 触地立即横移 + y 完全归零：扩散起点从 tt=0.88 推迟到 0.96（窗口 0.04），
 				// 且 spread>0 后 hh 强制归 0——粒子垂直砸到底的那一瞬间 y 方向完全归零、
 				// 立即沿排线向左右冲（不再有"贴着地面缓慢滑行"的阶段）。
-				double spread = Smooth(WeatherSystem.Clamp01((tt - 0.96) / 0.04));
+				// 触地扩散窗口 0.96→0.88（12% 生命周期）：触地掀尘清晰可见，不再一闪而过
+				double spread = Smooth(WeatherSystem.Clamp01((tt - 0.88) / 0.12));
 				if (spread > maxSpread)
 				{
 					maxSpread = spread;
@@ -2202,8 +2337,8 @@ public class StormRenderer : MonoBehaviour
 				{
 					hh = 0.0;   // 触地：y 移动完全归零
 				}
-				// 排线宽度（间距）由 downburstGap 固化（0.3Rmax）。
-				double lineW = S.Rmax * downburstGap;
+				// 排线宽度（间距）由 downburstGap 固化（0.107 CloudR）。
+				double lineW = vR * downburstGap;
 				double offsetX = ((double)pi / (double)(perWave - 1) - 0.5) * lineW;
 				// 视觉改造（本次）：下冲锥 —— 上层窄、贴地宽（真实下击暴流像蘑菇云下坠，
 				// 不是等宽的一排雨丝）。tt=1（云内）0.5×、tt=0（地面）1.0×。
@@ -2236,8 +2371,8 @@ public class StormRenderer : MonoBehaviour
 				// 现在改成沿下落方向拉长的"气流条"——下落段细长（下冲感），触地扩散段
 				// 横向摊开同时颜色由冷灰转土尘（掀尘）：
 				//   halfH = 沿径向（下落）的长半轴；halfW = 横向窄半轴。
-				float halfW = (float)(S.Rmax * 0.016);
-				float halfH = (float)(S.Rmax * 0.055 * (1.0 + 1.6 * spread));
+				float halfW = (float)(vR * 0.0057);
+				float halfH = (float)(vR * 0.0196 * (1.0 + 1.6 * spread));
 				if (farAbs)
 				{
 					qc = (cen - alignOrigin) * (farAbsS / 10000f);
@@ -2248,9 +2383,10 @@ public class StormRenderer : MonoBehaviour
 				Color gustCol = Color.Lerp(new Color(0.76f, 0.81f, 0.90f), new Color(0.70f, 0.61f, 0.48f), (float)spread);
 				WriteQuad(A.bV, A.bT, A.bC, num2++, qc, halfW, halfH, fallAxis, new Color(gustCol.r, gustCol.g, gustCol.b, a), 0f);
 			}
-			// 下冲柱（本次改造）：从云中 40% 云带垂到地面的亮柱，随下落相位脉动 ——
-			// 远看就能认出"这里挂着一股下击暴流"，不再只是一排雨丝。
-			if (num2 + 1 < A.backQuads)
+			// 下冲柱 → 倒漏斗三层同心壳（Ivan 1986 涡环下冲段）：
+			// 上宽（卷入）→ 中段收窄（加速下冲）→ 触地外扩（出流转折），
+			// 内核亮冷灰、外缘半透明，随 spread 由冷灰转土尘色。
+			if (num2 + 3 < A.backQuads)
 			{
 				float shaftPulse = 0.62f + 0.38f * Mathf.Sin((float)(S.age * 2.2 + fx.seed));
 				float shaftA = 0.30f * (float)fx.strength * (float)ph2 * shaftPulse * mergeFade * dissolveFade * spawnAnimT;
@@ -2260,68 +2396,62 @@ public class StormRenderer : MonoBehaviour
 					Double2 cp = stormC + radialP * (colH * 0.45);
 					Vector2 cv = WorldView.ToLocalPosition(cp);
 					Vector2 cq = align ? (cv - alignOrigin) : cv;
-					float chx = (float)(S.Rmax * 0.035);
-					float chy = (float)(colH * 0.45);
-					if (farAbs)
+					// 倒漏斗轮廓：顶(yn=1) 1.30× / 中(yn=0.5) 0.62× / 底(yn=0) 1.45×
+					float funnel = 0.62f + 0.68f * (float)WeatherSystem.Pow2(2.0 * 0.45 - 1.0);
+					float[] shellW = { 0.35f, 0.78f, 1.30f };
+					float[] shellA = { 1.00f, 0.52f, 0.24f };
+					Color shaftCol = Color.Lerp(new Color(0.82f, 0.86f, 0.93f), new Color(0.74f, 0.65f, 0.52f), (float)maxSpread * 0.65f);
+					for (int sh = 0; sh < 3; sh++)
 					{
-						cq = (cv - alignOrigin) * (farAbsS / 10000f);
-						chx *= farAbsS / 10000f;
-						chy *= farAbsS / 10000f;
+						float chx = (float)(vR * 0.0125 * shellW[sh] * funnel);
+						float chy = (float)(colH * 0.45);
+						if (farAbs)
+						{
+							cq = (cv - alignOrigin) * (farAbsS / 10000f);
+							chx *= farAbsS / 10000f;
+							chy *= farAbsS / 10000f;
+						}
+						WriteQuad(A.bV, A.bT, A.bC, num2++, cq, chx, chy, new Vector2((float)radialP.x, (float)radialP.y),
+							new Color(shaftCol.r, shaftCol.g, shaftCol.b, shaftA * shellA[sh]), 0f);
 					}
-					WriteQuad(A.bV, A.bT, A.bC, num2++, cq, chx, chy, new Vector2((float)radialP.x, (float)radialP.y), new Color(0.82f, 0.86f, 0.93f, shaftA), 0f);
 				}
 			}
-			// 触地出流锋（"掀尘"，本次改造为三层）：尘体（厚而淡）+ 亮前锋（贴地薄亮带，
-			// 出流头部的尘墙）+ 外圈余波（更远更淡）→ 一圈圈向外推的扩散层次。
-			if (maxSpread > 0.05 && num2 + 4 < A.backQuads)
+			// 触地出流锋 → 360° 环形尘墙（Ivan 1986 轴对称涡环 + 重力流锋速 U=1.075√(g′h)）：
+			// SFS 是 2D 世界，切平面沿 perpP 投影、沿视线 viewDirG 分近远两侧；
+			// 12 段方位角构成整圈，近侧亮、远侧淡，相机移动时产生真实环视差，
+			// 取代旧版"左右各一条横带"的非轴对称画法。
+			if (maxSpread > 0.04 && num2 + 12 < A.backQuads)
 			{
 				float sa = 0.62f * (float)maxSpread * (1f - (float)maxSpread) * (float)fx.strength * (float)ph2 * mergeFade * dissolveFade * spawnAnimT;
 				if (sa > 0.02f)
 				{
-					double lineW0 = S.Rmax * downburstGap;
-					Vector2 tanAxis = new Vector2((float)perpP.x, (float)perpP.y);
-					for (int side = -1; side <= 1; side += 2)
+					double lineW0 = vR * downburstGap;
+					// 锋速 U 参与环半径与亮度（冷池越深、越强，出流推得越远）
+					double ringR = Math.Min(lineW0 * (0.35 + 2.8 * maxSpread), gustFrontU * 12.0 + lineW0 * 0.35);
+					float speedGain = Mathf.Clamp((float)(gustFrontU / 20.0), 0.6f, 1.4f);
+					Vector2 radialAxis = new Vector2((float)radialP.x, (float)radialP.y);
+					const int ringSegs = 12;
+					for (int k = 0; k < ringSegs && num2 < A.backQuads; k++)
 					{
-						double offS = side * (0.35 + 2.6 * maxSpread) * lineW0 * 0.5;
-						Double2 sp = stormC + perpP * offS;
+						double ang = 2.0 * Math.PI * k / ringSegs;
+						double cs = Math.Cos(ang), sn = Math.Sin(ang);
+						Double2 sp = stormC + perpP * (ringR * cs) + viewDirG * (ringR * sn);
 						Vector2 sc = WorldView.ToLocalPosition(sp);
 						Vector2 sq = align ? (sc - alignOrigin) : sc;
-						float shx = (float)(S.Rmax * 0.16 * (0.6 + 0.8 * maxSpread));
-						float shy = (float)(S.Rmax * 0.03 * (1.0 + 0.9 * maxSpread));
-						float shxB = shx * 0.7f;
-						float shyB = (float)(S.Rmax * 0.012 * (1.0 + 1.2 * maxSpread));
+						// 切向段长（相邻段重叠成连续尘墙）+ 冷池尘墙高度
+						float segHalf = (float)(ringR * 0.34);
+						float wallH = (float)(vR * 0.0161 * (0.55 + 0.75 * maxSpread) * (0.85 + 0.15 * speedGain));
 						if (farAbs)
 						{
 							sq = (sc - alignOrigin) * (farAbsS / 10000f);
-							shx *= farAbsS / 10000f;
-							shy *= farAbsS / 10000f;
-							shxB *= farAbsS / 10000f;
-							shyB *= farAbsS / 10000f;
+							segHalf *= farAbsS / 10000f;
+							wallH *= farAbsS / 10000f;
 						}
-						// ① 尘体
-						WriteQuad(A.bV, A.bT, A.bC, num2++, sq, shx, shy, tanAxis, new Color(0.72f, 0.64f, 0.52f, sa), 0f);
-						// ② 亮前锋（贴地领先边，略偏外）
-						Double2 bp = sp + perpP * (side * (0.55 + 3.4 * maxSpread) * lineW0 * 0.5);
-						Vector2 bv = WorldView.ToLocalPosition(bp);
-						Vector2 bq = align ? (bv - alignOrigin) : bv;
-						if (farAbs)
-						{
-							bq = (bv - alignOrigin) * (farAbsS / 10000f);
-						}
-						WriteQuad(A.bV, A.bT, A.bC, num2++, bq, shxB, shyB, tanAxis, new Color(0.88f, 0.82f, 0.71f, sa * 0.85f), 0f);
-						// ③ 外圈余波
-						Double2 op = stormC + perpP * (side * (0.9 + 4.4 * maxSpread) * lineW0 * 0.5);
-						Vector2 ov = WorldView.ToLocalPosition(op);
-						Vector2 oq = align ? (ov - alignOrigin) : ov;
-						float ohx = shx * 1.15f;
-						float ohy = shy * 0.8f;
-						if (farAbs)
-						{
-							oq = (ov - alignOrigin) * (farAbsS / 10000f);
-							ohx *= farAbsS / 10000f;
-							ohy *= farAbsS / 10000f;
-						}
-						WriteQuad(A.bV, A.bT, A.bC, num2++, oq, ohx, ohy, tanAxis, new Color(0.68f, 0.60f, 0.48f, sa * 0.45f), 0f);
+						// 近侧(sn<0，朝相机)亮、远侧淡；环前缘略偏亮形成"亮前锋"
+						float depthW = 0.55f + 0.45f * (float)(-sn);
+						Color dustCol = Color.Lerp(new Color(0.70f, 0.62f, 0.50f), new Color(0.90f, 0.83f, 0.72f), (float)(-sn) * 0.5f + 0.5f);
+						WriteQuad(A.bV, A.bT, A.bC, num2++, sq, segHalf, wallH, radialAxis,
+							new Color(dustCol.r, dustCol.g, dustCol.b, sa * depthW * speedGain), 0f);
 					}
 				}
 			}
@@ -2331,11 +2461,11 @@ public class StormRenderer : MonoBehaviour
 				float ba = 0.5f * (float)fx.strength * (float)ph2 * (float)maxSpread * (1f - (float)maxSpread) * mergeFade * dissolveFade * spawnAnimT;
 				if (ba > 0.02f)
 				{
-					Double2 ip = stormC + radialP * (S.Rmax * 0.02);
+					Double2 ip = stormC + radialP * (vR * 0.0071);
 					Vector2 iv = WorldView.ToLocalPosition(ip);
 					Vector2 iq = align ? (iv - alignOrigin) : iv;
-					float ihx = (float)(S.Rmax * (0.06 + 0.14 * maxSpread));
-					float ihy = (float)(S.Rmax * (0.02 + 0.05 * maxSpread));
+					float ihx = (float)(vR * (0.0214 + 0.05 * maxSpread));
+					float ihy = (float)(vR * (0.0071 + 0.0179 * maxSpread));
 					if (farAbs)
 					{
 						iq = (iv - alignOrigin) * (farAbsS / 10000f);
@@ -2359,12 +2489,12 @@ public class StormRenderer : MonoBehaviour
 		if (S.gustFronts.Count > 0)
 		{
 			bool haboob = S.terrainKind == TerrainKind.Desert || S.type == StormType.DustStorm;   // （终审🟡-11）加宿主：沙尘暴恒沙墙（出海也保持 Haboob 身份），地形仅作增强因子
-			double wallHM = haboob ? Math.Min(S.Rmax * 1.2, S.Htop * 0.85) : Math.Min(S.Rmax * 0.5, S.Htop * 0.45);
-			double dustH = haboob ? 0.06 : 0.025;   // 尘浪更浓
+			double wallHM = haboob ? Math.Min(vR * 0.429, S.Htop * 0.85) : Math.Min(vR * 0.179, S.Htop * 0.45);
+			double dustH = haboob ? 0.0214 : 0.0089;   // 尘浪更浓
 			bool lineMode = WeatherSystem.Spec[(int)S.type].line > 0.05;   // 线状系统：出流边界沿整条线
 			int segHalf = lineMode ? 5 : 3;
-			double segStep = lineMode ? 0.42 : 0.3;   // 线状 11 段×0.42Rmax ≈ 4.6Rmax 宽
-			float segHalfX = (float)(S.Rmax * (lineMode ? 0.16 : 0.11));
+			double segStep = lineMode ? 0.15 : 0.107;   // 线状 11 段×0.15 CloudR ≈ 1.64 CloudR 宽
+			float segHalfX = (float)(vR * (lineMode ? 0.0571 : 0.0393));
 			Color wallCol = haboob ? new Color(0.78f, 0.62f, 0.40f, 1f) : new Color(0.82f, 0.84f, 0.88f, 1f);
 			Color dustCol = haboob ? new Color(0.55f, 0.42f, 0.28f, 1f) : new Color(0.62f, 0.58f, 0.52f, 1f);
 			Double2 gfStorm = S.MergedStormC();
@@ -2383,10 +2513,10 @@ public class StormRenderer : MonoBehaviour
 				{
 					continue;
 				}
-				double gfC = gf.sOff * S.Rmax;
+				double gfC = gf.sOff * vR;
 				for (int ai = -segHalf; ai <= segHalf; ai++)
 				{
-					double off = gfC + ai * S.Rmax * segStep;
+					double off = gfC + ai * vR * segStep;
 					Double2 baseP = gfStorm + gfTan * off;
 					Double2 topP = baseP + gfRadial * (wallHM * grow);
 					Vector2 bL = WorldView.ToLocalPosition(baseP);
@@ -2409,8 +2539,8 @@ public class StormRenderer : MonoBehaviour
 					}
 					// 地面尘浪（柱底薄带，随云墙一起推进；沙漠=浓沙墙）
 					Vector2 qc2 = align ? (bL - alignOrigin) : bL;
-					float hx2 = (float)(S.Rmax * 0.22);
-					float hy2 = (float)(S.Rmax * dustH);
+					float hx2 = (float)(vR * 0.0786);
+					float hy2 = (float)(vR * dustH);
 					float da = 0.5f * torVisMul * dustVisMul * (float)grow * mergeFade * (1f - Mathf.Abs(ai) * 0.12f) * dissolveFade * spawnAnimT;   // 消散渐隐； 生成动画
 					if (farAbs)
 					{
@@ -2439,7 +2569,7 @@ public class StormRenderer : MonoBehaviour
 			double boGround = Math.Max(0.0, rainGroundH);
 			double boTop = Math.Max(flashH, boGround + 150.0);
 			int boSegs = 5;
-			float boW = (float)(S.Rmax * 0.006);
+			float boW = (float)(vR * 0.00214);
 			float boA = Mathf.Clamp01(flashPower * 1.35f);
 			double prevS = flashS;
 			double prevH = boTop;
@@ -2447,7 +2577,7 @@ public class StormRenderer : MonoBehaviour
 			{
 				double f = (double)bi / (double)boSegs;
 				double h2 = boTop + (boGround - boTop) * f;
-				double jitter = S.Rmax * 0.1 * Math.Sin(bi * 2.399 + S.seed * 0.37) * (1.0 - f * 0.5);
+				double jitter = vR * 0.0357 * Math.Sin(bi * 2.399 + S.seed * 0.37) * (1.0 - f * 0.5);
 				double s2 = flashS + jitter;
 				Double2 p0 = boStorm + boRadial * prevH + boPerp * prevS;
 				Double2 p1 = boStorm + boRadial * h2 + boPerp * s2;
@@ -2512,14 +2642,14 @@ public class StormRenderer : MonoBehaviour
 
 	// 调试黑框绘制（DrawZoneRect/DrawEdge/DrawZoneTick）已移除（用户：清理调试按键）。
 
-	// 附属现象实例锚点（行星全局）：合并动画中心 + 切向偏移（sOff×Rmax，沿经度方向）。
+	// 附属现象实例锚点（行星全局）：合并动画中心 + 切向偏移（sOff×CloudR，沿经度方向）。
 	// 多实例龙卷/下暴各自独立位置（随机合适位置生成，数量限制解除）。
-	private static Double2 FxAnchor(WeatherSystem s, WeatherSystem.FxInst fx)
+	internal static Double2 FxAnchor(WeatherSystem s, WeatherSystem.FxInst fx)
 	{
 		Double2 c = s.MergedStormC();
 		Double2 rp = c.normalized;
 		Double2 pd = new Double2(0.0 - rp.y, rp.x);
-		return c + pd * (fx.sOff * s.Rmax);
+		return c + pd * (fx.sOff * StormShaderCloud.CloudRadius(s));
 	}
 
 	// 行星球面遮挡判定：视线从 camPos 到 p，若先与行星表面（半径 R）相交 → 被挡。
@@ -2618,32 +2748,26 @@ public class StormRenderer : MonoBehaviour
 		catch
 		{
 		}
-		double num = Math.Abs(s2) / s.Rmax;
-		// 技术债修复：雨幕轮廓原为台风眼壁雨带（0.55Rmax 处才下雨）全局复用 →
-		// 单体/超单中心反而没雨。按类型分流：台风=眼壁雨带环；对流型=中心降水最猛、
-		// 单调向外衰减（对流单体的降雨集中在核心上升区）。
-		// 台风恢复下雨（用户：台风一滴雨都没有是问题）： 曾按"台风完全
-		// 不下雨"关闭 num2=0，实测台风没雨不对 → 恢复台风雨带（0.15 起始、1.6 峰值）。
+		// 全 mod 视觉半径统一以 CloudR = 0.84×Rmax 为单位（原 Rmax 系数 ÷ 2.8）
+		double vR = StormShaderCloud.CloudRadius(s);
+		double num = Math.Abs(s2) / vR;
+		// 台风=眼壁雨带环；对流型=中心降水最猛、单调向外衰减。
 		double num2;
 		if (S.type == StormType.Typhoon)
 		{
-			// 审查🟡-10：台风雨带主峰移到眼壁（真实台风最大降雨在眼壁内侧，
-			// 眼壁对流最旺盛；原峰在 1.6Rmax 比眼壁远 4-7 倍，视觉"眼壁无水外围暴雨"）。
-			// 外圈 1.6Rmax 保留为螺旋雨带次峰。
-			double eyePeak = (double)WeatherSystem.TyphoonEyeR(S.category);
+			// 雨眼峰对齐体积云眼半径 0.09~0.13 CloudR：原 TyphoonEyeR(cat)/2.8
+			double eyePeak = (double)WeatherSystem.TyphoonEyeR(S.category) / 2.8;
 			if (eyePeak <= 0.01)
 			{
-				eyePeak = 0.3;   // TD/TS 无眼 → 0.3 近似
+				eyePeak = 0.107;   // TD/TS 无眼 → 0.3 Rmax / 2.8
 			}
-			// R1 — 次峰改真高斯（审查🔴-R1：原 max(0,num−1.6)/2.2 在 num<1.6 恒 0.5
-		// 是常数平台不是峰）：外圈螺旋雨带真正形成"第二峰"——中心 1.7R、σ0.9，峰值 0.5
-		// （低于眼壁主峰 0.9，气象正确：眼壁降雨最猛、外圈螺旋带次之），配合 lineW 加宽
-		// 铺到 3.5R。2D 横截面：斜向雨丝带从眼壁斜向外下延伸（s2 相干调制在 ）。
-		num2 = Smooth01((num - 0.15) / 0.3) * (Math.Exp(0.0 - WeatherSystem.Pow2((num - eyePeak) / 0.25)) * 0.9 + Math.Exp(0.0 - WeatherSystem.Pow2((num - 1.7) / 0.9)) * 0.5);
+			num2 = Smooth01((num - 0.054) / 0.107)
+				* (Math.Exp(0.0 - WeatherSystem.Pow2((num - eyePeak) / 0.089)) * 0.9
+				 + Math.Exp(0.0 - WeatherSystem.Pow2((num - 0.607) / 0.321)) * 0.5);
 		}
 		else
 		{
-			num2 = Smooth01((1.5 - num) / 1.2) * Math.Exp(0.0 - WeatherSystem.Pow2(num / 1.9));
+			num2 = Smooth01((0.536 - num) / 0.429) * Math.Exp(0.0 - WeatherSystem.Pow2(num / 0.679));
 		}
 		// 雨"空中不可见"修复（用户：在空中就不可见）：旧因子以玩家高度 > 云底
 		// 1.2 倍（Hbase×2.0 处归零）就整层隐藏雨——对流系统云底 SFS 只有 150-300m，
@@ -2660,7 +2784,7 @@ public class StormRenderer : MonoBehaviour
 		// far 下不再因 camHalf(=geoHalf=worldHalf) > Rmax×4 整体隐藏雨
 		// （far 视距该值恒成立，导致雨在缩小视野时突然消失），改由下方 farAbs 分支的
 		// "够小消失"判定（雨条 < 屏 0.5% 才消失）。
-		if (num2 < 0.02 || (!farAbs && (double)camHalf > s.Rmax * 4.0))
+		if (num2 < 0.02 || (!farAbs && (double)camHalf > StormShaderCloud.BoundRadius(s)))
 		{
 			SkipRain();
 			return;
@@ -2691,7 +2815,7 @@ public class StormRenderer : MonoBehaviour
 			// 雨条换算成屏幕尺寸后 < 屏半高 0.5% 则整体消失（够小消失，避免亚像素闪烁）。
 			float depth2;
 			float halfCam2 = HalfExtent(cam, out depth2);
-			float sR = (float)s.Rmax;
+			float sR = (float)vR;
 			num7 = sR * 0.16f * num3;
 			halfW = Mathf.Min(Mathf.Max(sR * 0.007f * num3, sR * 0.002f), sR * 0.4f);
 			if (num7 * (farAbsS / 10000f) < halfCam2 * 0.005f)
@@ -2703,7 +2827,9 @@ public class StormRenderer : MonoBehaviour
 			num7 *= farAbsS / 10000f;
 			halfW *= farAbsS / 10000f;
 		}
-		float num8 = (float)TyphoonConfig.I.rainOpacity * (float)num2 * (float)s.MergeFade() * spawnAnimT * s.DissolveFade();   // 生成动画雨随云渐入； 消散渐隐
+		// 全局降雨量倍率（StarwayWeatherAPI.Rainfall / 设置页）：同时控制雨幕不透明度与雨丝宽度
+		float rainMul = Mathf.Clamp(TyphoonConfig.I.rainfall, 0f, 3f);
+		float num8 = (float)TyphoonConfig.I.rainOpacity * (float)num2 * (float)s.MergeFade() * spawnAnimT * s.DissolveFade() * rainMul;
 		// 雨改细长条 + 随机密集（用户：不要并排、要密集、发射器放云里、图层最低）：
 		// 粒子独立随机横向分布（确定性伪随机，不排成排）、错相位连续下落（任意时刻各高度
 		// 都有雨 = 密集雨幕）、发射器在云内（Hbase+15% 云带，雨从云里冒出来被云盖住）；
@@ -2717,10 +2843,13 @@ public class StormRenderer : MonoBehaviour
 		Double2 perpP = new Double2(0.0 - radialP.y, radialP.x);   // 行星全局切向（水平）
 		Vector2 radialDir = new Vector2((float)radialP.x, (float)radialP.y);   // 相机本地近似垂直（axis 长轴）
 		Vector2 perp = new Vector2((float)perpP.x, (float)perpP.y);
-		// 相态（2026-09-12 扩展）：固态降水（雪/冰粒）下落远慢于雨（雪末速 ~1 m/s
-		// vs 雨 ~9.5 m/s），受风倾斜更弱、横向飘摆更大（絮状飘落）。雨保持原 1.6 相位速度。
+		// 相态：固态降水（雪/冰粒）下落远慢于雨，受风倾斜更弱、横向飘摆更大。
 		bool snow = WeatherSystem.IsFrozenPrecip(s.type);
-		double fall = (s.age * (snow ? 0.6 : 1.6)) % 1.0;
+		// 物理雨滴末速 v_t = 9 + 0.55·Vmax（强风暴雨滴更大、落速更快）：
+		// 拖尾 ∝ v_t²、倾角 atan(vH/v_t)、相位速度随 v_t 同步；雪仍慢速飘落。
+		double vt = 9.0 + 0.55 * Math.Min(s.Vmax, 120.0);
+		double fallRate = snow ? 0.6 : 1.6 * Mathf.Clamp((float)(vt / 9.5f), 0.8f, 1.8f);
+		double fall = (s.age * fallRate) % 1.0;
 		// 雨柱触地修复（用户：雨在落到地面前就消失）：原落点 hh=0 = 海平面
 		// （FromStorm 基准 = planet.Radius），地形高于海平面（山地/高原）时雨滴到海平面
 		// 就开始淡出、实际地面还在上方 → 雨柱悬空/提前消失。改用风暴中心地形高度做落点
@@ -2739,13 +2868,12 @@ public class StormRenderer : MonoBehaviour
 			rainGroundH = Math.Max(0.0, gh);   // 海上钳到海平面
 		}
 		int dropsN = dropCount;
-		float rainW = Mathf.Max((float)(s.Rmax * 0.004) * num3 * rainWidScale, 0.03f);   // 极细（雨宽， 可调）
-		float rainL = Mathf.Max((float)(s.Rmax * 0.09) * num3 * rainLenScale, 0.3f);     // 长条（雨长， 可调）
-		// R1 — 雨幕横向范围加宽（审查🔴-R1：原恒 1.6R，外圈螺旋雨带次峰 1.6-1.8R
-		// 无粒子可达 = 峰是空的）：台风 3.5R（螺旋雨带完整铺开）、对流 2.5R（中心降水，
-		// 不需要外圈）。雨滴中心偏置 u^1.5 分布 + sin 摆动 → 最远 0.64×lineW，加宽后眼壁
-		// 带瞬时密度只降 ~13%（中心仍密），配下方边缘渐隐防硬切。
-		double lineW = s.Rmax * ((S.type == StormType.Typhoon) ? 3.5 : 2.5);
+		int streakN = (int)(dropsN * 0.82f);   // 82% 雨丝 + 18% 落地溅射水珠，总 quad 数不变
+		float rainW = Mathf.Max((float)(vR * 0.00143) * num3 * rainWidScale * Mathf.Clamp(rainMul, 0.6f, 1.6f), 0.03f);   // 极细（雨宽，可调）
+		float rainL = Mathf.Max((float)(vR * 0.0321) * num3 * rainLenScale
+			* (snow ? 1f : Mathf.Clamp((float)(vt * vt / 90.25f), 0.7f, 2.2f)), 0.3f);   // 拖尾 ∝ v_t²
+		// 雨幕横向范围：台风 1.25 CloudR（螺旋雨带完整铺开）、对流 0.893 CloudR
+		double lineW = vR * ((S.type == StormType.Typhoon) ? 1.25 : 0.893);
 		// 雨随风倾斜（用户：按风速倾斜，8 级开始维持极度倾斜 85° 不再继续）：
 		// 水平风速 vH（val5.x=切向风分量）→ 倾斜角 = min(85°, 5°/m/s×vH)（8级 17.2 m/s → 86 → 锁 85°）；
 		// 长轴 = 垂直方向旋转 tiltRad 朝顺风方向（雨被吹斜成斜雨丝/横雨）。
@@ -2753,7 +2881,7 @@ public class StormRenderer : MonoBehaviour
 		// = atan(vH/vt)≈atan(vH/9.5)——雨滴末速度 ~9.5m/s，8 级风 17.2m/s → 61°，85°
 		// 需 ~103m/s）：atan 映射封 80°。
 		double vH = Math.Abs(val5.x);
-		double tiltRad = Math.Min(80.0, Math.Atan(vH / 9.5) * 180.0 / Math.PI) * Math.PI / 180.0;
+		double tiltRad = Math.Min(80.0, Math.Atan(vH / (snow ? 9.5 : vt)) * 180.0 / Math.PI) * Math.PI / 180.0;
 		if (snow)
 		{
 			tiltRad *= 0.35;   // 雪片以重力下落为主，风只轻微带偏（雨才被吹成斜丝）
@@ -2761,83 +2889,121 @@ public class StormRenderer : MonoBehaviour
 		Vector2 vertDir = radialDir;                                  // 垂直（下落）
 		Vector2 hzDir = perp * ((val5.x >= 0f) ? 1f : -1f);           // 水平顺风方向
 		Vector2 axisRain = (vertDir * (float)Math.Cos(tiltRad) + hzDir * (float)Math.Sin(tiltRad)).normalized;
-		int num9 = 0;
-		Color val8 = default(Color);
-		for (int i = 0; i < dropsN; i++)
+		// 三层纵深（rain-as-data）：近景亮粗 / 中景主体 / 远景雨雾，亮度 1 : 0.55 : 0.22；
+		// 沿视线错开产生视差，近相机淡出防止超大雨丝糊屏。
+		Double2 viewDirG = stormC - camG;
+		viewDirG = viewDirG.magnitude > 1.0 ? viewDirG.normalized : perpP;
+		double[] depthOff = { -0.20, 0.0, 0.24 };
+		float[] layerBright = { 1.0f, 0.55f, 0.22f };
+		float[] layerSize = { 1.15f, 0.85f, 0.60f };
+		// 台风眼壁雨带参数（每滴按相对中心半径评估，眼内禁雨）
+		double dropEyePeak = (S.type == StormType.Typhoon) ? WeatherSystem.TyphoonEyeR(S.category) / 2.8 : 0.0;
+		if (dropEyePeak <= 0.01) dropEyePeak = 0.107;
+		// 雨色一次算好（原每滴 3 次 Color.Lerp 提到循环外）
+		float proxR = (float)Smooth01((1.64 - num) / 0.57);
+		float boostR = 1f + 0.5f * Mathf.Clamp01((float)(s.Vmax / 45.0)) * proxR;
+		Color rainTint = snow
+			? ((s.type == StormType.IceStorm) ? new Color(0.86f, 0.93f, 0.99f) : new Color(0.97f, 0.98f, 1f))
+			: Color.Lerp(new Color(0.8f, 0.86f, 0.95f), new Color(0.95f, 0.98f, 1f), Mathf.Clamp01(boostR - 1f));
+		if (TyphoonConfig.I.muddyRain && s.muddyFactor > 0.01)
 		{
-			// 更随机：相位加 hash 扰动（雨幕不规整铺开，错落自然）
+			rainTint = Color.Lerp(rainTint, new Color(0.72f, 0.62f, 0.45f), (float)s.muddyFactor * 0.7f);
+		}
+		if (flashPower > 0.001f)
+		{
+			rainTint = Color.Lerp(rainTint, new Color(1f, 1f, 0.95f), flashPower * 0.7f);
+		}
+		float alphaGain = snow ? 1.1f : 1.15f;
+		double emitH = s.Hbase + (s.Htop - s.Hbase) * 0.15;
+		double groundH = Math.Min(rainGroundH, emitH);
+		int num9 = 0;
+		// ① 雨丝：从落点反推轨迹（ta-gallery）——tt=1 为触地，触地即隐藏雨丝，
+		//    由下方溅射水珠接棒，雨丝与水花共用同一落点和相位。
+		for (int i = 0; i < streakN; i++)
+		{
+			int layer = i % 3;
 			double phRand = ((double)((i * 2246822519u + 777u) % 1000) / 1000.0) * 0.15;
-			// 雨"落地消失"修复（用户：雨过早消失指的是落地消失，程序落地高度与
-			// 实际不一样，放宽到负数）：tt 范围 [0,1) → [0,1.3)——1.0=落地，1.0~1.3 穿地
-			// 阶段（雨砸进地面以下一点才完全消失）；fade 起点推迟到 tt=1.0（真正触地才淡出）。
-			// 落点改实际地形高度：hh = ground + (emit−ground)×(1−tt)，tt=1 触到
-			// 风暴中心真实地面（不再固定海平面 0）；山顶高于发射器时落点钳到发射器（雨柱截断）。
-			double tt = ((double)i / (double)dropsN + fall + phRand) % 1.3;   // 错相位连续流（密集雨幕）
-			// 发射器在云内：起点 = Hbase + 15% 云带（雨从云里冒出来）；tt=1 触地、tt>1 穿地负数
-			double emitH = s.Hbase + (s.Htop - s.Hbase) * 0.15;
-			double groundH = Math.Min(rainGroundH, emitH);   // 落点不高于发射器
-			double hh = groundH + (emitH - groundH) * (1.0 - tt);
-			// 边缘稀疏：u^1.5 幂分布（u 均匀 0-1，u^1.5 偏向 0）→ 中心密、边缘稀
+			double tt = ((double)i / (double)streakN + fall + phRand) % 1.3;
+			if (tt >= 1.0) continue;
+			// 落点 = groundH，头部沿下落方向反推回云内；绝不再穿地
+			double hh = groundH + (1.0 - tt) * (emitH - groundH);
 			double u = ((double)((i * 2654435761u) % 10000) / 10000.0);
-			// 更随机：横向加时间摆动（雨幕横向漂移，不呆板）
-			double offsetX = (Math.Pow(u, 1.5) * 2.0 - 1.0) * lineW * 0.5 + Math.Sin((double)i * 7.31 + s.age * (snow ? 1.4 : 3.0)) * lineW * (snow ? 0.26 : 0.14);
-			// 生命周期：出生淡入（云里冒头）→ 下落全亮 → 落地（tt=1）后淡出删除（负数穿地）
+			double offsetX = (Math.Pow(u, 1.5) * 2.0 - 1.0) * lineW * 0.5
+				+ Math.Sin((double)i * 7.31 + s.age * (snow ? 1.4 : 3.0)) * lineW * (snow ? 0.26 : 0.14);
 			float born = Mathf.Clamp01((float)(tt / 0.1));
-			float fade = 1f - (float)Smooth(WeatherSystem.Clamp01((tt - 1.0) / 0.3));
-			// R1 — 雨幕边缘渐隐（lineW 加宽后防硬切）：距中心 >0.6×lineW 的雨滴在
-			// 0.8R 过渡带内淡出（0.6×lineW → 0.6×lineW+0.8R 完全消失）。用每雨滴横向偏移
-			// offsetX 而非相机距离（相机靠近风暴中心时边缘渐隐依然正确）。
-			float edgeFade = (float)Smooth01((0.6 * lineW - Math.Abs(offsetX)) / Math.Max(0.8 * s.Rmax, 1.0));
-			float a = num8 * born * fade * edgeFade * visMul;   // 粒子雾：暴雨更密(墙)
-			if (a < 0.02f)
+			float fade = 1f - (float)Smooth(WeatherSystem.Clamp01((tt - 0.94) / 0.06));
+			float edgeFade = (float)Smooth01((0.6 * lineW - Math.Abs(offsetX)) / Math.Max(0.8 * vR, 1.0));
+			// 眼内禁雨 + 眼壁主峰 / 外带次峰对齐（每滴按相对风暴中心 CloudR 半径）
+			float bandMask = 1f;
+			if (S.type == StormType.Typhoon)
 			{
-				continue;
+				double dropR = Math.Abs(offsetX) / vR;
+				bandMask = Mathf.SmoothStep((float)(dropEyePeak * 0.75), (float)(dropEyePeak * 1.15), (float)dropR);
+				bandMask *= Mathf.Clamp01(0.45f
+					+ 0.55f * (float)Math.Exp(-WeatherSystem.Pow2((dropR - dropEyePeak) / 0.125))
+					+ 0.25f * (float)Math.Exp(-WeatherSystem.Pow2((dropR - 0.607) / 0.321)));
 			}
-			// 行星全局偏移 → 一次 ToLocalPosition（与云层 puff 同构，锚定在地表不随玩家飘）
-			Double2 planetPos = stormC + radialP * hh + perpP * offsetX;
+			Double2 planetPos = stormC + radialP * hh + perpP * offsetX + viewDirG * (depthOff[layer] * vR);
+			float nearFade = Mathf.Clamp01((float)((planetPos - camG).magnitude / Math.Max(vR * 0.04, 30.0)));
+			float a = num8 * born * fade * edgeFade * bandMask * layerBright[layer] * nearFade * visMul;
+			if (a < 0.02f) continue;
 			Vector2 cen = WorldView.ToLocalPosition(planetPos);
 			Vector2 qc = align ? (cen - alignOrigin) : cen;
-			// 雪片：近方形小片（雨是细长丝）；冰暴的冻雨/冰粒更小
 			float snowHalf = rainW * ((s.type == StormType.IceStorm) ? 1.1f : 2.0f);
-			float hw = snow ? snowHalf : rainW;
-			float hl = snow ? snowHalf : rainL;
+			float hw = (snow ? snowHalf : rainW) * layerSize[layer];
+			float hl = (snow ? snowHalf : rainL) * layerSize[layer];
 			if (farAbs)
 			{
 				qc = (cen - alignOrigin) * (farAbsS / 10000f);
-				hw = hw * farAbsS / 10000f;
-				hl = hl * farAbsS / 10000f;
-			}
-			// 雨滴提亮（灰屏修复）：近距风暴灰化（ProximityFX 饱和度 0.55/亮度 0.82）
-			// 把雨丝原蓝白(0.8,0.86,0.95)压成灰扑扑 → 改近白(0.95,0.98,1) + alpha 抬满，
-			// 灰暗背景下雨丝保持最亮的高光感（和卷尘环/漏斗提亮同一策略）。
-			// R16 提亮绑近距×强度（审查🟡-R16：Vmax-only 不够——灰化是"近距×强度"，
-			// 远看强风暴不灰屏、雨不该提亮；复用本方法相机近距因子 num=|s2|/Rmax，零跨类耦合，
-			// 与天空灰布同涨同消）。
-			float proxR = (float)Smooth01((4.6 - num) / 1.6);
-			float boostR = 1f + 0.5f * Mathf.Clamp01((float)(s.Vmax / 45.0)) * proxR;
-			val8 = Color.Lerp(new Color(0.8f, 0.86f, 0.95f, Mathf.Min(1f, a)), new Color(0.95f, 0.98f, 1f, Mathf.Min(1f, a * 1.15f)), Mathf.Clamp01(boostR - 1f));
-			if (snow)
-			{
-				// 雪：纯白高亮片；冰暴的冻雨/冰粒偏冰青且略通透
-				val8 = (s.type == StormType.IceStorm)
-					? new Color(0.86f, 0.93f, 0.99f, Mathf.Min(1f, a * 0.95f))
-					: new Color(0.97f, 0.98f, 1f, Mathf.Min(1f, a * 1.1f));
-			}
-			// 泥雨（消散产物#3）：本系统附近有消散沙尘暴（muddyFactor，逻辑层
-			// 8s 节流 O(n) 算出）时雨色插向泥褐——沙尘与降水混合的"泥雨"（SAL/湿沉降
-			// 现实机制，跨系统产物）。设置开关 muddyRain 控制。
-			if (TyphoonConfig.I.muddyRain && s.muddyFactor > 0.01)
-			{
-				val8 = Color.Lerp(val8, new Color(0.72f, 0.62f, 0.45f, val8.a), (float)s.muddyFactor * 0.7f);
-			}
-			if (flashPower > 0.001f)
-			{
-				val8 = Color.Lerp(val8, new Color(1f, 1f, 0.95f, val8.a), flashPower * 0.7f);
+				hw *= farAbsS / 10000f;
+				hl *= farAbsS / 10000f;
 			}
 			if (num9 < A.frontQuads)
 			{
-				WriteQuad(A.fV, A.fT, A.fC, num9++, qc, hw, hl, axisRain, val8, 0f);   // 长轴=倾斜轴（随风）
+				WriteQuad(A.fV, A.fT, A.fC, num9++, qc, hw, hl, axisRain,
+					new Color(rainTint.r, rainTint.g, rainTint.b, Mathf.Min(1f, a * alphaGain)), 0f);
 			}
+		}
+		// ② 落地飞溅（ta-gallery）：三颗水珠共用落点 P，与对应雨丝同相位；
+		//    归一化年龄 s=(tt-1)/0.3 控制水平溅开与抛物线高度 s(1-s)，末端淡出。
+		for (int j = streakN; j < dropsN; j++)
+		{
+			int sub = (j - streakN) % 3;
+			int src = (j - streakN) / 3;
+			if (src >= streakN) continue;
+			int layer = src % 3;
+			double phRand = ((double)((src * 2246822519u + 777u) % 1000) / 1000.0) * 0.15;
+			double tt = ((double)src / (double)streakN + fall + phRand) % 1.3;
+			if (tt < 1.0 || tt > 1.3) continue;
+			double sAge = (tt - 1.0) / 0.3;
+			double u = ((double)((src * 2654435761u) % 10000) / 10000.0);
+			double offsetX = (Math.Pow(u, 1.5) * 2.0 - 1.0) * lineW * 0.5
+				+ Math.Sin((double)src * 7.31 + s.age * (snow ? 1.4 : 3.0)) * lineW * (snow ? 0.26 : 0.14);
+			float edgeFade = (float)Smooth01((0.6 * lineW - Math.Abs(offsetX)) / Math.Max(0.8 * vR, 1.0));
+			float bandMask = 1f;
+			if (S.type == StormType.Typhoon)
+			{
+				double dropR = Math.Abs(offsetX) / vR;
+				bandMask = Mathf.SmoothStep((float)(dropEyePeak * 0.75), (float)(dropEyePeak * 1.15), (float)dropR);
+			}
+			double dir = sub == 0 ? -1.0 : (sub == 1 ? 1.0 : 0.35);
+			Double2 splashPos = stormC
+				+ radialP * (groundH + sAge * (1.0 - sAge) * vR * 0.005)
+				+ perpP * (offsetX + dir * sAge * vR * 0.0036)
+				+ viewDirG * (depthOff[layer] * vR);
+			float nearFade = Mathf.Clamp01((float)((splashPos - camG).magnitude / Math.Max(vR * 0.04, 30.0)));
+			float a = num8 * 0.75f * (1f - (float)sAge) * edgeFade * bandMask * layerBright[layer] * nearFade * visMul;
+			if (a < 0.02f || num9 >= A.frontQuads) continue;
+			Vector2 sv = WorldView.ToLocalPosition(splashPos);
+			Vector2 sq = align ? (sv - alignOrigin) : sv;
+			float sh = rainW * 1.4f * (1f - (float)sAge * 0.5f) * layerSize[layer];
+			if (farAbs)
+			{
+				sq = (sv - alignOrigin) * (farAbsS / 10000f);
+				sh *= farAbsS / 10000f;
+			}
+			WriteQuad(A.fV, A.fT, A.fC, num9++, sq, sh, sh, radialDir,
+				new Color(rainTint.r, rainTint.g, rainTint.b, Mathf.Min(1f, a * alphaGain)), 0f);
 		}
 		HideRest(A.fV, A.fC, num9, A.frontQuads);
 	}
@@ -2924,8 +3090,8 @@ public class StormRenderer : MonoBehaviour
 		{
 			return false;
 		}
-		// 包围球世界半径（水平 4.6Rmax 云团 + 垂直云顶），×1.45 安全余量吃透视/附属现象/雨幕。
-		float stormR = (float)(4.6 * s.Rmax + Math.Max(s.Htop, 1.0)) * 1.45f;
+		// 包围球世界半径（统一视觉外缘 B=2.65×CloudR + 垂直云顶），×1.45 安全余量
+		float stormR = (StormShaderCloud.BoundRadius(s) + (float)Math.Max(s.Htop, 1.0)) * 1.45f;
 		Vector3 vp = cam.WorldToViewportPoint(new Vector3(stormLocal.x, stormLocal.y, 0f));
 		float halfH;
 		if (cam.orthographic)

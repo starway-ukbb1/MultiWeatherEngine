@@ -7,7 +7,7 @@ using UnityEngine;
 namespace MultiWeatherEngine;
 
 // SFS 设置内嵌配置页（用户：学习 BuildSettings/MenuRestyler 在设置里加入
-// 自己的设置项）：走 UITools 的 ConfigurationMenu（Settings -> Mods Settings -> 星程气象）。
+// 自己的设置项）：走 UITools 的 ConfigurationMenu（Settings -> Mods Settings -> starway-weather）。
 // 结构参考 MenuRestyler.RestylerSettings：ConfigurationMenu.Add(title, tabs) + Builder 构建。
 // 依赖：Mods/UITools（MenuRestyler 同款），未装或加载失败时 try-catch 静默降级（HUD/配置不变）。
 public static class TyphoonSettings
@@ -16,13 +16,13 @@ public static class TyphoonSettings
 	{
 		try
 		{
-			ConfigurationMenu.Add("星程气象", new (string, Func<Transform, GameObject>)[]
+			ConfigurationMenu.Add("starway-weather", new (string, Func<Transform, GameObject>)[]
 			{
 				("通用", (Transform parent) => BuildTab(parent, GeneralTab)),
 				("粒子", (Transform parent) => BuildTab(parent, ParticleTab)),
 				("风场", (Transform parent) => BuildTab(parent, WindTab))
 			});
-			Debug.Log("[Typhoon] 设置页已注册 (Settings -> Mods Settings -> 星程气象)");
+			Debug.Log("[Typhoon] 设置页已注册 (Settings -> Mods Settings -> starway-weather)");
 		}
 		catch (Exception ex)
 		{
@@ -180,16 +180,29 @@ public static class TyphoonSettings
 
 	private static void ParticleTab(Box box, int w)
 	{
-		Section(box, w, "粒子数量（改后立即生效）");
-		// 待办1：粒子数设置热更新——canopy/cloud 由 StormRenderer LateUpdate 每帧
-		// 检测 puffs.Length 变化自动 Rebuild；rainDrops 只影响 drops 数组（Rebuild 内分配），
-		// 需显式置 RebuildPuffsFlag 触发（StormRenderer LateUpdate 检测 flag 重建）。
+		// 3D 体积云（mwe_shaders bundle）生效时，原 canopy/cloud 粒子云已清零，
+		// 两项粒子滑块仅在 bundle 缺失回退粒子云时才有效，避免玩家误以为调了没反应。
+		bool vol = StormShaderCloud.Available;
+		Section(box, w, vol ? "3D 体积云（已启用）" : "粒子数量（改后立即生效）");
+		if (vol)
+		{
+			ClampedNumRow(box, w, "视角倾角 (0-90°)", TyphoonConfig.I.volumeTilt, 5f, 0f, 90f,
+				delegate (float v) { TyphoonConfig.I.volumeTilt = v; });
+			ClampedNumRow(box, w, "采样步数 (12-48)", TyphoonConfig.I.volumeSteps, 2f, 12f, 48f,
+				delegate (float v) { TyphoonConfig.I.volumeSteps = Mathf.RoundToInt(v); });
+			ToggleRow(box, w, "全剖面模式（关=全侧面，开=全剖面）",
+				() => TyphoonConfig.I.volumeSectionMode,
+				delegate (bool v) { TyphoonConfig.I.volumeSectionMode = v; });
+			Builder.CreateLabel(box, w, 22, 0, 0, "云盘/雨幕/现象统一尺度：0.84×Rmax（3/10 现实尺度）");
+			Builder.CreateLabel(box, w, 22, 0, 0, "注：云顶/主体云粒子仅在体积云 bundle 缺失时生效");
+		}
 		NumRow(box, w, "云顶薄云粒子", TyphoonConfig.I.canopyPuffs, 100f, delegate (float v) { TyphoonConfig.I.canopyPuffs = Mathf.Clamp((int)v, 0, 4000); });
 		NumRow(box, w, "主体云粒子", TyphoonConfig.I.cloudPuffs, 100f, delegate (float v) { TyphoonConfig.I.cloudPuffs = Mathf.Clamp((int)v, 0, 4000); });
 		NumRow(box, w, "雨滴数", TyphoonConfig.I.rainDrops, 100f, delegate (float v) { TyphoonConfig.I.rainDrops = Mathf.Clamp((int)v, 0, 12000); RequestRebuild(); });
 		Section(box, w, "不透明度");
 		NumRow(box, w, "云不透明度 (0-1)", TyphoonConfig.I.cloudOpacity, 0.05f, delegate (float v) { TyphoonConfig.I.cloudOpacity = Mathf.Clamp(v, 0f, 1f); });
 		NumRow(box, w, "雨不透明度 (0-1)", TyphoonConfig.I.rainOpacity, 0.05f, delegate (float v) { TyphoonConfig.I.rainOpacity = Mathf.Clamp(v, 0f, 1f); });
+		NumRow(box, w, "降雨量倍率 (0-3)", TyphoonConfig.I.rainfall, 0.1f, delegate (float v) { TyphoonConfig.I.rainfall = Mathf.Clamp(v, 0f, 3f); });
 		NumRow(box, w, "雨尺度", TyphoonConfig.I.rainScale, 0.1f, delegate (float v) { TyphoonConfig.I.rainScale = Mathf.Clamp(v, 0.1f, 5f); });
 	}
 

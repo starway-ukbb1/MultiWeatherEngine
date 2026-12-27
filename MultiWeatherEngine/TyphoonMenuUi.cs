@@ -4,7 +4,7 @@ using SFS.World;
 
 namespace MultiWeatherEngine;
 
-// ===================== F6「星程气象 指挥中心」（全面革新版 · 与 SpaceXHUD 同色系） =====================
+// ===================== F6「starway-weather 指挥中心」（全面革新版 · 与 SpaceXHUD 同色系） =====================
 // 布局：左侧类型栏（一列 7 类，色条 = 强度色，一键召唤）+ 右侧操作栏（附属现象/全局操作）+
 // 底部选中态信息条。整体可拖动（拖标题栏），位置自动避开 SpaceXHUD 顶条。
 public static class TyphoonMenuUi
@@ -65,7 +65,7 @@ public static class TyphoonMenuUi
 		float px = w.x + 12f * s;
 		float py = w.y + 8f * s;
 		UiTheme.Fill(new Rect(px, py + 2f * s, 3f * s, 14f * s), UiTheme.Engine);   // 标题前色块
-		UiTheme.TextBold(new Rect(px + 8f * s, py, 260f * s, 18f * s), "星程气象 · 指挥中心", Mathf.RoundToInt(14f * s), UiTheme.TextHover);
+		UiTheme.TextBold(new Rect(px + 8f * s, py, 260f * s, 18f * s), "starway-weather · 指挥中心", Mathf.RoundToInt(14f * s), UiTheme.TextHover);
 		UiTheme.DrawText(new Rect(px + 178f * s, py + 3f * s, 340f * s, 14f * s), "拖标题栏移动 · 双击复位 · 点类型即刻召唤", Mathf.RoundToInt(10f * s), UiTheme.A(UiTheme.Text, 0.5f));
 		if (GUI.Button(new Rect(w.xMax - 62f * s, py, 52f * s, 20f * s), "关闭", UiTheme.Button(Mathf.RoundToInt(11f * s))))
 		{
