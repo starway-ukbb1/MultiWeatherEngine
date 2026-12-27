@@ -2437,13 +2437,14 @@ public class WeatherSystem
 				}
 				dissolvingTornado = tornadoes.Count > 0;
 			}
-			// 下暴多实例同理（上限 4，自然寿命 240s）。
+			// 下暴多实例同理（上限 4；微 ~13 min / 宏 ~18 min 游戏时间，对齐 JAWS 实测寿命）。
 			for (int di = downbursts.Count - 1; di >= 0; di--)
 			{
 				FxInst fx = downbursts[di];
 				if (fx.dissolving || !fx.manual)
 				{
-					fx.strength -= dt / (fx.dissolving ? 2.5 : 240.0);
+					bool macro = (fx.seed % 3.0) < 1.0;
+					fx.strength -= dt / (fx.dissolving ? 60.0 : (macro ? 1080.0 : 720.0));
 				}
 				if (fx.strength <= 0.0)
 				{

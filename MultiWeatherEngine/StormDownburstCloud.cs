@@ -6,11 +6,13 @@ using UnityEngine.Rendering;
 
 namespace MultiWeatherEngine;
 
-// 下击暴流 3D 体积化（DownburstVolume.shader，Ivan 1986 涡环 + 重力流）。
-// 契约：单一单调前进量 uGrow（单位 H，恒速 0.42/s，永不倒放）；
+// 下击暴流 3D 体积化（DownburstVolume.shader，涡环 + 重力流）。
+// 时间口径：全链路走游戏时间（GameDt），与逻辑层寿命一致，对齐 JAWS 实测
+// （微 ~13 min / 宏 ~18 min：下降触地 ~3.5 min，增强维持 ~7–11 min，消散 ~2 min）。
+// 契约：单一单调前进量 uGrow（单位 H，恒速 0.0045 游戏秒⁻¹，永不倒放）；
 // 柱锋 yFront=uH*(1-1.06*uGrow) 在 uGrow≈0.943 触地，出流外缘同速外推；
 // 微下击暴流 uGrow 终值 1.45（≈6km 直径），宏下击暴流 1.81（≈8.4km 直径）；
-// 到达终值保持 ≥8s，期间 uTime 注入流动继续翻卷；uDecay 独立驱动自上而下退 + 余尘由内向外扫空。
+// uDecay 独立驱动自上而下退 + 余尘由内向外扫空。
 // bundle 缺失时 Available=false → StormRenderer 回退 2D 下击暴流。
 public class StormDownburstCloud : MonoBehaviour
 {
@@ -53,11 +55,13 @@ public class StormDownburstCloud : MonoBehaviour
 		public float hold;
 		public float decay;
 		public float growEnd;
+		public float holdEnd;
 	}
 
 	private readonly List<Slot> _slots = new List<Slot>();
 	private readonly Dictionary<WeatherSystem.FxInst, State> _states = new Dictionary<WeatherSystem.FxInst, State>();
 	private static bool _logged;
+	private static float _flowClock;
 
 	private Slot GetSlot(int i)
 	{
@@ -107,8 +111,8 @@ public class StormDownburstCloud : MonoBehaviour
 			SetVisible(false);
 			return;
 		}
-		float dt = Mathf.Min(Time.deltaTime, 0.1f);
-		float tReal = Time.realtimeSinceStartup;
+		float dt = Mathf.Min(TyphoonManager.GameDt, 30f);
+		_flowClock += dt;
 		float k = farAbs ? farAbsS / 10000f : 1f;
 		float groundTilt = StormShaderCloud.GroundTiltDeg(s);
 		float colH = (float)(s.Hbase + (s.Htop - s.Hbase) * 0.4);
@@ -122,23 +126,27 @@ public class StormDownburstCloud : MonoBehaviour
 			if (fx.strength <= 0.05) continue;
 			if (!_states.TryGetValue(fx, out State st))
 			{
-				// 微/宏尺度：由母体等级 + 种子派生，决定 uGrow 终值（出流范围）
-				bool macro = fx.strength >= 0.90 || (fx.seed % 3.0) < 1.0;
-				st = new State { grow = 0f, hold = 0f, decay = 0f, growEnd = macro ? 1.81f : 1.45f };
+				// 微/宏尺度由种子定（与逻辑层寿命判据一致），决定 uGrow 终值与维持时长
+				bool macro = (fx.seed % 3.0) < 1.0;
+				st = new State
+				{
+					grow = 0f, hold = 0f, decay = 0f,
+					growEnd = macro ? 1.81f : 1.45f,
+					holdEnd = macro ? 580f : 340f
+				};
 				_states[fx] = st;
 			}
-			// uGrow 单调恒速 0.42/s（永不倒放，与 fx.strength 衰减解耦）
+			// uGrow 单调恒速 0.0045 游戏秒⁻¹（永不倒放，与 fx.strength 衰减解耦）
 			if (st.grow < st.growEnd)
 			{
-				st.grow = Mathf.Min(st.growEnd, st.grow + dt * 0.42f);
+				st.grow = Mathf.Min(st.growEnd, st.grow + dt * 0.0045f);
 			}
 			else if (st.decay < 1f)
 			{
 				st.hold += dt;
-				float holdTime = fx.dissolving ? 3.0f : 8.0f;
-				if (st.hold >= holdTime)
+				if (fx.dissolving || st.hold >= st.holdEnd)
 				{
-					st.decay = Mathf.Min(1f, st.decay + dt / 5.5f);
+					st.decay = Mathf.Min(1f, st.decay + dt / 120f);
 				}
 			}
 			if (st.decay >= 1f) continue;
@@ -165,7 +173,7 @@ public class StormDownburstCloud : MonoBehaviour
 			mpb.SetFloat(PSpread, Mathf.Clamp(0.55f + 0.45f * (float)fx.strength, 0.55f, 1f));
 			mpb.SetFloat(PDecay, st.decay);
 			mpb.SetFloat(PCurve, uCurve);
-			mpb.SetFloat(PTime, tReal);
+			mpb.SetFloat(PTime, _flowClock);
 			mpb.SetVector(PShaftCol, new Color(0.82f, 0.86f, 0.93f, 1f));
 			mpb.SetVector(PDustCol, new Color(0.74f, 0.65f, 0.52f, 1f));
 			sl.mr.SetPropertyBlock(mpb);

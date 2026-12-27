@@ -352,6 +352,7 @@ public class TyphoonManager : MonoBehaviour
 		if ((Object)val == (Object)null)
 		{
 			gameDt = 0.0;
+			GameDt = 0f;
 			return 0.0;
 		}
 		double worldTime = val.worldTime;
@@ -359,6 +360,7 @@ public class TyphoonManager : MonoBehaviour
 		{
 			lastWorldTime = worldTime;
 			gameDt = 0.0;
+			GameDt = 0f;
 			return 0.0;
 		}
 		double dt = worldTime - lastWorldTime;
@@ -372,6 +374,7 @@ public class TyphoonManager : MonoBehaviour
 			dt = 30.0;
 		}
 		gameDt = dt;
+		GameDt = (float)dt;
 		float rdt = Time.unscaledDeltaTime;
 		if (dt > 0.0 && rdt > 1e-5f)
 		{
@@ -381,6 +384,7 @@ public class TyphoonManager : MonoBehaviour
 	}
 
 	private double gameDt;
+	public static float GameDt;
 
 	// 游戏秒 / 现实秒（= SFS 时间加速倍率）。1× 时 ≈ 1。
 	public static float timeScaleReal = 1f;
