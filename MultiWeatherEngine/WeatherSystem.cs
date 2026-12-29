@@ -1530,15 +1530,7 @@ public class WeatherSystem
 		}
 		// 云底：现实 LCL 云底 × 0.3（SFS 大气 30%），钳 [30m, Htop×0.4]。
 		// 云体悬浮在空中（云底离地），龙卷/下击暴流从云底垂下/冲出。
-		Hbase = spec.hbaseM * 0.3;
-		if (Hbase < 30.0)
-		{
-			Hbase = 30.0;
-		}
-		if (Hbase > Htop * 0.4)
-		{
-			Hbase = Htop * 0.4;
-		}
+		Hbase = ComputeHbase(spec);
 		ApplyDustDevilScale();
 		double minR = Htop * spec.aspectMin;
 		if (Rmax < minR)
@@ -1636,6 +1628,24 @@ public class WeatherSystem
 	}
 
 	// 按当前 category 重算尘卷风 Rmax/Htop（非尘卷风无操作，幂等可重复调用）
+	// 云底高度：按强度档位（强 / 很强 / 极端，cat≥4）下调，SPC 实测 F2–F5 强龙卷
+	// LCL 500–800 m AGL、STP 阈值 1000 m；深对流与气旋类均适用，只下调不抬高。
+	// 浅层/雾尘（htopFrac<0.08 或 hbaseM<300）不参与。
+	private double ComputeHbase(TypeSpec spec)
+	{
+		double k = 1.0;
+		if (spec.htopFrac >= 0.08 && spec.hbaseM >= 300.0)
+		{
+			double catK = Clamp01(category / Math.Max(spec.maxCat, 3.0));
+			// 极端档历史极值：F2–F5 强龙卷 LCL 500 m AGL（×0.3 = 150 游戏米）
+			k = Mathf.Lerp(1f, 0.50f, (float)catK);
+		}
+		double hb = spec.hbaseM * 0.3 * k;
+		if (hb < 30.0) hb = 30.0;
+		if (hb > Htop * 0.4) hb = Htop * 0.4;
+		return hb;
+	}
+
 	private void ApplyDustDevilScale()
 	{
 		if (type != StormType.DustDevil) return;
@@ -1782,15 +1792,7 @@ public class WeatherSystem
 		{
 			Htop = atmTop * 0.95;
 		}
-		Hbase = spec.hbaseM * 0.3;
-		if (Hbase < 30.0)
-		{
-			Hbase = 30.0;
-		}
-		if (Hbase > Htop * 0.4)
-		{
-			Hbase = Htop * 0.4;
-		}
+		Hbase = ComputeHbase(spec);
 		ApplyDustDevilScale();
 		double minR = Htop * spec.aspectMin;
 		if (Rmax < minR)
@@ -3017,9 +3019,8 @@ public class WeatherSystem
 				continue;
 			}
 			Double2 outDir = rHoriz / rm;   // 纯水平径向向外
-			// 现实性审计：基准出流 60 m/s × strength（0.5+cat/6，合并上限 1.4）= 70-84 m/s，
-			// 超过观测极值（微下击暴流地面出流峰值 67 m/s）→ 基准降到 55 m/s
-			// （55×1.17=64 m/s 强微下击暴流，×1.4=77 m/s 仅在连续合并后短暂出现）。
+			// 历史极值口径：中国陆地记录 60.3 m/s（翟丽萍等 2019）、国外观测极值 67 m/s；
+			// 基准 45 × strength（上限 1.4）= 63 m/s，极端档贴合极值，典型档约 35 m/s。
 			double sRel = s - fx.sOff * Rmax;
 			double num = Math.Abs(sRel);
 			double dro = num / Math.Max(Rmax * 0.9, 300.0);
@@ -3032,7 +3033,7 @@ public class WeatherSystem
 			double ground = Clamp01(1.0 - Math.Max(0.0, h) / Htop / 0.5);
 			double edge = Math.Exp(0.0 - Pow2(num / (Rmax * 2.5)));   // 收紧（原 Router）
 			double grow = Math.Min(fx.phase, fx.strength);
-			double speed = 55.0 * fx.strength * spread * (0.5 + 0.5 * ground) * edge * grow;
+			double speed = 45.0 * fx.strength * spread * (0.5 + 0.5 * ground) * edge * grow;
 			wind += outDir * speed;
 		}
 		return wind;
@@ -3154,9 +3155,9 @@ public class WeatherSystem
 				double droV = dro / StormRenderer.downburstZoneVert;
 				double sink = Math.Exp(0.0 - Pow2(droV / 1.3));
 				double growD = Math.Min(fx.phase, fx.strength);
-				// 现实性审计：下沉核基准 55→40 m/s（观测微下击暴流下沉核 20-40 m/s，
-				// 强出流 55 m/s 在地面出流层，不是下沉核本身）。
-				w -= 40.0 * fx.strength * sink * sinkVert * growD * torYield;
+				// 历史极值：Stull 下沉 5–25 m/s、DCAPE 极端理论上限 45 m/s；
+				// 基准 28 × strength（上限 1.4）= 39.2 m/s，落在极端理论上限内。
+				w -= 28.0 * fx.strength * sink * sinkVert * growD * torYield;
 			}
 		}
 

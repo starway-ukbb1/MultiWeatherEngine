@@ -414,11 +414,11 @@ public class TyphoonManager : MonoBehaviour
 		lastInWorld = inWorld;
 	}
 
-	// LateUpdate（在 SFS 的 UpdatePostProcessing 之后）叠加海浪增强 + 近距风暴变灰。
+	// LateUpdate（在 SFS 的 UpdatePostProcessing 之后）叠加海浪增强，并还原原生后处理参数。
 	private void LateUpdate()
 	{
 		BoostWaves();
-		ApplyProximityFX();
+		RestorePostProcessing();
 	}
 
 	// 近距风暴因子 0-1.4：视野拉近到风暴占据整个天空时（距中心近 × 视距小 × 强度高）
@@ -689,125 +689,23 @@ public class TyphoonManager : MonoBehaviour
 	// 全屏后处理会把龙卷卷尘环/漏斗等附属现象一起拉成灰暗（反馈"因灰色滤镜看不见
 	// 龙卷触底"）——主变灰职责交回 sky 穹顶（海平面以上 maxOp 照旧盖到 1），
 	// 地面/飞船区域只轻微压暗，龙卷触底细节保留可见。
-	private void ApplyProximityFX()
+	private bool _ppRestored;
+	// 还原一次原生后处理参数：不再叠加全屏灰化，阴云感由风暴下方灰区表达
+	private void RestorePostProcessing()
 	{
-		float f = ProximityFactor();
-		float dust = DustFactor();   // 沙尘暴能见度滤镜
-		// 龙卷内部能见度骤降（设计要求）：obsc = 玩家在漏斗沙尘区的程度（0-1，
-		// CheckDebrisImpacts 逐帧算）。原来只有"近距风暴变灰"，进龙卷反而还看得清；
-		// 现在把它作为最强的滤镜输入 —— 沙褐 + 压暗 + 高对比 = 沙幕糊脸。
-		float obsc = (TyphoonConfig.I.tornadoObscure ? tornadoObscure : 0f);
-		// 逐型云/雨包裹能见度（对标现实）：算有效能见度（rainVisM，供 HUD/滤镜映射）。
-		// SFS 原生不支持雾 → 用后处理滤镜颜色/强度表达"看不清"，能见度越低灰得越狠。
-		ComputeRainVisibility();
-		// 滤镜强度：空间包裹(rainWrap) + 真实能见度映射(visFactor)。暴雨<1km → visFactor~0.83。
-		float visFactor = (rainVisM < 12000f) ? Mathf.Clamp01(1f - rainVisM / 6000f) : 0f;
-		float rw = Mathf.Max(rainWrap, visFactor);   // 云/雨灰化强度（已在 ComputeRainVisibility 内按开关判定）
-		float g0 = Mathf.Max(f, Mathf.Max(dust, Mathf.Max(obsc, rw)));
-		if (g0 < 0.02f)
-		{
-			return;
-		}
+		if (_ppRestored) return;
 		try
 		{
-			if (WorldView.main == null || WorldView.main.postProcessing == null || WorldView.main.postProcessing.Length == 0)
-			{
-				return;
-			}
+			if (WorldView.main == null || WorldView.main.postProcessing == null || WorldView.main.postProcessing.Length == 0) return;
 			PostProcessing pp = WorldView.main.postProcessing[0];
-			if (pp == null || pp.postProcessingMaterial == null)
-			{
-				return;
-			}
+			if (pp == null || pp.postProcessingMaterial == null) return;
 			Material m = pp.postProcessingMaterial;
-			// 灰度 3 倍（设计要求）：灰化程度×3——f×3 提前到位且最终更灰
-			// （原 f=1 时饱和度 0.55/亮度 0.82，现在 0.15/0.62，接近黑白）。
-			float g = Mathf.Clamp01(f * 3f);
-			// 高度变暗模拟云中（高度 >2000m 颜色逐渐加深加黑，到云中间区域
-			// 最黑，再灰和黑逐渐褪去）：以最近系统云带为基准——2000m 起线性变暗，
-			// (Hbase+Htop)/2 云中峰值最黑（亮度再降 ~50%）、云顶×1.15 之上完全褪回。
-			double hDark = 0.0;
-			try
-			{
-				Location pl2 = GetPlayerLocation();
-				if (pl2 != null && pl2.planet != null && pH > 2000.0)
-				{
-					WeatherSystem ns = null;
-					double nRo = 1e9;
-					for (int i = 0; i < systems.Count; i++)
-					{
-						WeatherSystem s = systems[i];
-						if (s == null || !s.active || s.planet == null || (Object)s.planet != (Object)pl2.planet)
-						{
-							continue;
-						}
-						double da = s.centerAngle - pl2.position.AngleRadians;
-						while (da > Math.PI)
-						{
-							da -= Math.PI * 2.0;
-						}
-						while (da < -Math.PI)
-						{
-							da += Math.PI * 2.0;
-						}
-						double ro = Math.Abs(da) * s.planet.Radius;
-						if (ro < nRo)
-						{
-							nRo = ro;
-							ns = s;
-						}
-					}
-					if (ns != null && ns.Htop > 2100.0)
-					{
-						double peak = (ns.Hbase + ns.Htop) * 0.5;
-						double end = ns.Htop * 1.15;
-						if (pH < peak)
-						{
-							hDark = Mathf.Clamp01((float)((pH - 2000.0) / Math.Max(peak - 2000.0, 1.0)));
-						}
-						else
-						{
-							hDark = Mathf.Clamp01((float)(1.0 - (pH - peak) / Math.Max(end - peak, 1.0)));
-						}
-					}
-				}
-			}
-			catch
-			{
-			}
-			float g2 = Mathf.Clamp01(g + (float)hDark * 0.6f + obsc * 0.9f + rw * 0.8f);   // 云中/龙卷沙幕/雨包裹再叠灰
-			// 滤镜去绿（太绿了）：原 _Multiplier 三通道统一降亮后 G 相对
-			// 最高（人眼对绿最敏感）→ 画面发绿。沙尘主导时 R 抬 / G 压 / B 大压 → 明确
-			// 黄褐色（沙尘暴昏黄）；饱和度沙尘时保留沙黄色相（0.42 而非台风灰化 0.15）。
-			float dustBlend = Mathf.Max(dust, obsc) / Mathf.Max(g0, 0.01f);
-			float rainBlend = rw / Mathf.Max(g0, 0.01f);   // 雨/云包裹占比
-			float satTarget = Mathf.Lerp(0.15f, 0.42f, dustBlend);
-			// 强沙尘暴→更"糊"（饱和再压一点、趋于均匀褐白化），但仍保沙黄相（不灰化）。
-			satTarget = Mathf.Lerp(satTarget, 0.30f, dustBlend * dustBlend);
-			// 雨/云包裹：去饱和更强（冷灰），比台风灰化(0.15)更灰 → 凸显"看不清"
-			satTarget = Mathf.Lerp(satTarget, 0.08f, rainBlend * (1f - dustBlend));
-			m.SetFloat(Shader.PropertyToID("_Saturation"), Mathf.Lerp(1f, satTarget, g2));
-			m.SetFloat(Shader.PropertyToID("_Contrast"), Mathf.Lerp(1f, 0.7f, g2));
-			// 云中更暗 + 偏黄（还是不够暗、加入一些黄色——真实风暴云内
-			// 光线偏黄褐）：亮度再降 0.5→0.7（云中峰值亮度 ~0.19，接近黑）；B 通道压低
-			// （hDark=1 时 B×0.55）→ R/G 相对高、B 低 = 黄褐色调，模拟穿云的光线色温。
-			// 克制 SFS 蓝色静态大气贴图（背景蓝色是游戏自带大气贴图，
-			// 需要其他色克一下）：B 通道除云中外，随灰化 g 也压（g=1 时再 ×0.72）——
-			// 风暴内蓝色天空背景整体被压向暖灰，不再蓝得扎眼。
-			// 沙尘能见度滤镜：沙尘主导时（dustBlend→1）B 通道额外压低 → 昏黄
-			// 天空（现实沙尘暴视觉）+ 亮度再降（沙尘遮挡阳光）；纯台风时 dust=0 零影响。
-			float lum = Mathf.Lerp(1f, 0.62f, g) * (1f - (float)hDark * 0.7f) * (1f - dustBlend * dust * 0.4f) * (1f - obsc * 0.55f) * (1f - rw * 0.45f);
-			float lumR = lum * (1f + dustBlend * dust * 0.14f);    // R 抬 → 黄
-			float lumG = lum * (1f - dustBlend * dust * 0.12f);    // G 压 → 去绿
-			// 雨包裹时保留 B 通道（冷灰，不压暖）；沙尘仍压 B（昏黄）。
-			float bWarm = 1f - (float)hDark * 0.45f - g * 0.28f * (1f - rainBlend * 0.85f)
-				- dustBlend * dust * 0.5f - obsc * 0.35f;
-			float bLum = lum * Mathf.Clamp(bWarm, 0.05f, 1.2f) * (1f + rainBlend * 0.05f);
-			m.SetVector(Shader.PropertyToID("_Multiplier"), new Vector4(lumR, lumG, bLum, 1f));
+			m.SetFloat(Shader.PropertyToID("_Saturation"), 1f);
+			m.SetFloat(Shader.PropertyToID("_Contrast"), 1f);
+			m.SetVector(Shader.PropertyToID("_Multiplier"), new Vector4(1f, 1f, 1f, 1f));
+			_ppRestored = true;
 		}
-		catch
-		{
-		}
+		catch { }
 	}
 
 	// 海浪增强（实验）：风暴区附近水面波浪幅度（shader 若支持 _WaveHeight 属性则生效）。

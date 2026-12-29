@@ -9,8 +9,8 @@ namespace MultiWeatherEngine;
 // 下击暴流 3D 体积化（DownburstVolume.shader，涡环 + 重力流）。
 // 时间口径：全链路走游戏时间（GameDt），与逻辑层寿命一致，对齐 JAWS / FAA AIM
 // （下沉 ~15 m/s，微 ~12 min / 宏 ~16 min：下降触地 ~1.5 min，出流增强维持 ~8–12 min，消散 2 min）。
-// 契约：单一单调前进量 uGrow（单位 H，恒速 0.009 游戏秒⁻¹，永不倒放；初值 0.20 让
-// 召唤瞬间即有可见下冲柱）；柱锋 yFront=uH*(1-1.06*uGrow) 在 uGrow≈0.943 触地，
+// 契约：单一单调前进量 uGrow（单位 H，速率 15/colH 游戏秒⁻¹ 保证 15 m/s 下沉，永不倒放；
+// 初值 0.20 让召唤瞬间即有可见下冲柱）；柱锋 yFront=uH*(1-1.06*uGrow) 在 uGrow≈0.943 触地，
 // 出流外缘同速外推；微下击暴流 uGrow 终值 1.45（≈6km 直径），宏 1.81（≈8.4km 直径）；
 // uDecay 独立驱动自上而下退 + 余尘由内向外扫空。
 // bundle 缺失时 Available=false → StormRenderer 回退 2D 下击暴流。
@@ -115,8 +115,12 @@ public class StormDownburstCloud : MonoBehaviour
 		_flowClock += dt;
 		float k = farAbs ? farAbsS / 10000f : 1f;
 		float groundTilt = StormShaderCloud.GroundTiltDeg(s);
-		float colH = (float)(s.Hbase + (s.Htop - s.Hbase) * 0.4);
+		// 柱顶随实际云底走，源层取云底上方至中层降水核（≤900 游戏米 ≈ 3 km 现实）；
+		// 强对流与气旋类系统云底更低，柱顶同步下移，不再随强度单调抬高
+		float colH = (float)(s.Hbase + Math.Min((s.Htop - s.Hbase) * 0.30, 900.0));
 		if (colH < 100f) colH = 100f;
+		// 下沉速度恒定 15 m/s（JAWS / Stull 实测 5–25 m/s 中段）：柱高变化时速率反比补偿
+		float growRate = 15f / colH;
 		float uCurve = Mathf.Clamp(colH / Mathf.Max((float)s.planet.Radius, 1000f), 0f, 0.25f);
 		int used = 0;
 
@@ -136,10 +140,10 @@ public class StormDownburstCloud : MonoBehaviour
 				};
 				_states[fx] = st;
 			}
-			// uGrow 单调恒速 0.009 游戏秒⁻¹（≈15 m/s 下沉，永不倒放，与 fx.strength 衰减解耦）
+			// uGrow 单调前进（恒定 15 m/s 下沉，永不倒放，与 fx.strength 衰减解耦）
 			if (st.grow < st.growEnd)
 			{
-				st.grow = Mathf.Min(st.growEnd, st.grow + dt * 0.009f);
+				st.grow = Mathf.Min(st.growEnd, st.grow + dt * growRate);
 			}
 			else if (st.decay < 1f)
 			{

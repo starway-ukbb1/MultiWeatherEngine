@@ -86,12 +86,12 @@ float mwe_shapeField(float2 q){   // q = 归一化平面坐标（除以 uR 前�
     float2 qc = q - float2(0.20*shear, -0.14*shear);
     // 域扭曲：不要把大尺度静态笛卡尔噪声钉死在某一方位（会在固定一侧挖出密度坑，
     // 经 smoothstep + alpha 两级非线性放大成"吸干"）。仅保留小幅高频扰动，不规则性主要来自沿臂流动团块。
-    float rrW = rr + 0.025*mwe_gnoise(float3(q*3.2,0.0)) + 0.020*mwe_gnoise(float3(q*6.0,1.7));
-    float anW = an + 0.14*mwe_gnoise(float3(q*3.0,4.1)) + 0.08*mwe_gnoise(float3(q*6.0,5.0));
+    float rrW = rr + 0.030*mwe_gnoise(float3(q*3.2,0.0));
+    float anW = an + 0.16*mwe_gnoise(float3(q*3.0,4.1));
     // 线性弧长 sArc=(1-rr)*k：不用 -log(rr)，后者在中心梯度发散 → 密集同心圈水印。
     float sArc = (1.0 - rrW) * tight;              // 臂相位也用线性弧长，缠绕总量有限
     float armPhase = anW*armN_eff + sArc;          // 静态螺旋带通道（不含 t）
-    float armWarp = mwe_gnoise(float3(q*2.2,0.0))*0.8 + mwe_gnoise(float3(q*4.5,0.0))*0.3;
+    float armWarp = mwe_gnoise(float3(q*2.2,0.0))*0.9;
     // 臂是叠加在连续云盖上的亮云带（只加亮、不挖掉臂间）；旧式 -0.5 零和调制会把宽臂间压成"吸干"的稀薄区
     float spiral = pow(sin(armPhase+armWarp)*0.5+0.5, 2.0);    // [0,1]，均值 0.375
     // 团块沿臂流动：沿臂守恒通道 lane=armPhase（云团贴着这条臂走），第三维沿弧长随时间推进
@@ -104,7 +104,7 @@ float mwe_shapeField(float2 q){   // q = 归一化平面坐标（除以 uR 前�
     // 无眼档中心改采连续笛卡尔坐标（与半径无关，不引入差动相位），成眼档中心是眼不受影响。
     float poleMix = (1.0-smoothstep(0.06,0.30,rr)) * (1.0-eyeGate);
     flowCoord = lerp(flowCoord, float3(q*3.2, along*0.85), poleMix);
-    float clump = mwe_fbm(flowCoord + float3(0.0,0.0,t*0.06), 3);
+    float clump = mwe_fbm(flowCoord + float3(0.0,0.0,t*0.06), 2);
     // 外围生成 + 眼壁湮灭：外缘团块新生(亮)，抵达眼墙处淡出消失（完全注入式）
     float gen = smoothstep(0.50,0.92,rrW);        // 外围生成区权重
     // 眼墙湮灭：仅当成眼档(eyeGate>0)启用；TD/TS 无眼时云团可卷到中心，不造出"假眼"黑洞
@@ -118,8 +118,7 @@ float mwe_shapeField(float2 q){   // q = 归一化平面坐标（除以 uR 前�
     float e1 = mwe_gnoise(float3(cos(edgeA*2.0)*1.3, sin(edgeA*2.0)*1.3, t*uFlowSpeed*0.16));
     float e2 = mwe_gnoise(float3(cos(edgeA*3.0)*1.2, sin(edgeA*3.0)*1.2, t*uFlowSpeed*0.20+2.7));
     float e3 = mwe_gnoise(float3(cos(edgeA*6.0)*1.1, sin(edgeA*6.0)*1.1, t*uFlowSpeed*0.26+5.3));
-    float e4 = mwe_gnoise(float3(cos(edgeA*11.0)*1.0, sin(edgeA*11.0)*1.0, t*uFlowSpeed*0.32+9.1));
-    float capEdge = 0.80 + 0.13*e1 + 0.10*e2 + 0.06*e3 + 0.035*e4;  // 不规则轮廓，幅度随尺度递减
+    float capEdge = 0.80 + 0.14*e1 + 0.11*e2 + 0.07*e3;  // 不规则轮廓，幅度随尺度递减
     // 水汽主入口：西南侧(左下)低纬方向，与低纬云系相接 → 西南缘定向拉长
     float south = clamp(q.y/max(rr,0.001), 0.0, 1.0);                // 屏幕下=+z=南
     float inflowDir = clamp((0.75*q.y - 0.45*q.x)/max(rr,0.001), 0.0, 1.0); // 偏西南
@@ -127,7 +126,7 @@ float mwe_shapeField(float2 q){   // q = 归一化平面坐标（除以 uR 前�
     // 超级飓风：核心近轴对称，外缘保留 20~30% 西南入流拉长与叶瓣（非纯正圆）
     capEdge = lerp(capEdge, 1.02 + 0.045*e1 + 0.030*e2 + 0.14*pow(inflowDir,1.5) + 0.05*pow(south,1.6), H);
     float cap = 1.0 - smoothstep(capEdge-0.20, capEdge+0.18, rr);
-    float flowClump = mwe_fbm(flowCoord*float3(1.0,1.0,0.82) + float3(0.0,0.0,t*0.05), 3);
+    float flowClump = mwe_fbm(flowCoord*float3(1.0,1.0,0.82) + float3(0.0,0.0,t*0.05), 2);
     float flowZone = smoothstep(dieR, dieR+0.06,rrW);   // 仅无眼抑制，成眼档眼墙外全开
     // CDO 完整度：TD/TS 无中心密蔽云区，主体是弯曲云带；STS 起 CDO 逐渐覆盖中心
     float cdo = 1.0 - smoothstep(0.34+0.40*cdoAmt, 0.62+0.40*cdoAmt, length(qc));
@@ -149,7 +148,7 @@ float mwe_shapeField(float2 q){   // q = 归一化平面坐标（除以 uR 前�
     float yCenter = 0.30 + 0.14*sin(q.x*1.2);                       // 带中心线偏西南、缓弯，与西南拉长衔接
     float wBand = exp(-pow((q.y-yCenter)/0.19,2.0))
                 * smoothstep(-2.40,-1.90,q.x)*(1.0-smoothstep(-0.15,0.25,q.x)); // 西侧长伸入、入眼墙淡出
-    float wTex = 0.45+0.55*mwe_fbm(float3(q.x*1.6,(q.y-yCenter)*4.0,wFlow*0.55),3);   // 沿 +x 推进的丝缕
+    float wTex = 0.45+0.55*mwe_fbm(float3(q.x*1.6,(q.y-yCenter)*4.0,wFlow*0.55),2);   // 沿 +x 推进的丝缕
     body += wBand*wTex*lerp(0.30,0.60,I)*(1.0-0.70*H); // 水汽输入随强度增强；超飓风几乎无外带
     // 南侧螺旋汇入带：沿臂从南缘卷入，与西侧输送带在环流内衔接
     float feeder = pow(sin(armPhase+armWarp+0.4)*0.5+0.5, 2.0)
@@ -188,7 +187,7 @@ float mwe_shapeField(float2 q){   // q = 归一化平面坐标（除以 uR 前�
       float hole=smoothstep(eyeR*lerp(0.68,0.82,H),eyeR*1.02,er);
       subMul = lerp(1.0, lerp(0.20,0.06,H), E*(1.0-hole)); // E 越高眼内清空越彻底；超飓风深暖洞
       float wallW=lerp(0.075,0.045,H);            // 超飓风眼壁近乎垂直、窄而不生硬
-      float wall=exp(-pow((er-eyeR)/wallW,2.0))*(0.85+0.55*mwe_fbm(float3(eqRot*15.0,3.0),3));
+      float wall=exp(-pow((er-eyeR)/wallW,2.0))*(0.85+0.55*mwe_fbm(float3(eqRot*15.0,3.0),2));
       subAdd = cap*wall*lerp(0.60,0.72,H)*uEye*eyeGate; // 眼墙亮环，随成眼门控出现
       // 内雨带：宽而柔和的密度抬升，与眼墙/云盖连续过渡，不做细窄亮环断崖
       if(H>0.01){
@@ -476,8 +475,8 @@ float mwe_density(float3 p, float preShape){
   // 全场静态坐标层：臂通道、外缘生成点、眼壁位置、碎云环带全部不转，绝不缠圆。
   // 全部动感由 shapeField 内"云团沿臂向内流动"承载：外缘新生 → 沿螺旋臂卷入 → 眼壁处湮灭消失。
   // 中心区域同样由内流驱动（不再加刚体旋转核），直到抵达眼墙才淡出。
-  if(p.y < -0.01 || p.y > uH + 0.01 || length(p.xz) > uR*2.65) return 0.0;
-  float sliceZ = lerp(uR*2.65, 0.035*max(uR,0.01), clamp(uCut,0.0,1.0));
+  if(p.y < -0.01 || p.y > uH + 0.01 || length(p.xz) > uR*2.90) return 0.0;
+  float sliceZ = lerp(uR*2.90, 0.035*max(uR,0.01), clamp(uCut,0.0,1.0));
   if(abs(p.z) > sliceZ) return 0.0;
   bool spinStorm = (uShape==0 || uShape==15 || uShape==16);
   float3 pr = p;
@@ -577,7 +576,8 @@ float mwe_density(float3 p, float preShape){
   // 眼内薄云的滚动改由 shapeField 造眼分支里与眼壁同速的 eqRot 驱动（恒角速度，不缠）。
   float3 sp = pr/max(uR,0.01)*5.6;                            // 提高频率：低频噪声谷不占整象限，避免单侧被"吸干"
   // 全场噪声域不再随时间摆动：14 类动态统一由 shapeField 内部噪声演化/相位推进承载，外缘严格锁定
-  sp += 0.36*float3(mwe_gnoise(sp),mwe_gnoise(sp+7.1),mwe_gnoise(sp+19.3));
+  float gn0 = mwe_gnoise(sp);
+  sp += 0.36*float3(gn0, mwe_gnoise(sp+7.1), gn0*0.7);
   float n = mwe_fbm(sp,2);
   // 台风(uShape==0)：连续云盖只做中度侵蚀保住主体；极地涡旋/超级风暴：更强镂空
   bool isTy = (uShape==0);
@@ -629,8 +629,8 @@ float mwe_hg(float c,float g){ float g2=g*g; return (1.0-g2)/(12.566*pow(abs(1.0
                 float3 rd = dir;
 
                 // Tight marching interval = ray vs bounding box |x|,|z| <= B, y in [0,uH]
-                // 仅台风西侧水汽带需要 2.65，其余 16 类在 z 向收紧到 1.85（步进区间 -30%）
-                float B = uR * ((uShape == 0) ? 2.65 : 1.85);
+                // 仅台风西侧水汽带需要 2.90，其余 16 类在 z 向收紧到 1.85（步进区间 -30%）
+                float B = uR * ((uShape == 0) ? 2.90 : 1.85);
                 // uCut 0..1 连续：0=完整云体，1=0.035*uR 薄剖面；中间值连续收窄，无整数跳变
                 float cutK = clamp(uCut, 0.0, 1.0);
                 float sliceZ = lerp(B, 0.035*max(uR, 0.01), cutK);

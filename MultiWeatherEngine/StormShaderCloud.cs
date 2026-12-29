@@ -40,7 +40,7 @@ public class StormShaderCloud : MonoBehaviour
 	// 渲染层（云 quad、雨幕、下击暴流、阵风锋、雨眼、剔除包围球、剖面阈值）与逻辑层视觉表现
 	// 全部以 CloudRadius(s) 为唯一长度单位；物理风场仍以 WeatherSystem.Rmax（最大风速半径）为准。
 	public const float CloudRho = 0.84f;
-	public const float ShaderBoundQ = 2.65f;
+	public const float ShaderBoundQ = 2.90f;
 
 	public static float CloudRadius(WeatherSystem s)
 	{
@@ -380,8 +380,10 @@ public class StormShaderCloud : MonoBehaviour
 		_mpb.SetFloat(PQuadHalfQ, halfQ);
 		_mpb.SetFloat(PTilt, tilt);
 		_mpb.SetFloat(PZoom, (idx == 12 || idx == 13) ? p.zoom : 120f);
-		// shader 已将步进区间解析收窄到 z=±0.035 薄切片，全部步数都有效，无需额外提步数
-		_mpb.SetFloat(PSteps, Steps);
+		// 气旋类（台风/极地涡旋/超级风暴）shapeField 噪声开销远高于其余形态，
+		// 降步数止血（36→23），光学厚度由 stepLen 增大自动守恒
+		float steps = (idx == 0 || idx == 15 || idx == 16) ? Mathf.Max(20f, Steps * 0.65f) : Steps;
+		_mpb.SetFloat(PSteps, steps);
 		_mpb.SetFloat(PSeed, _seed);
 		_mpb.SetFloat(PAlpha, alpha);
 		_mpb.SetFloat(PEye, p.eye);
@@ -482,9 +484,9 @@ public class StormShaderCloud : MonoBehaviour
 
 		_go.layer = layer;
 		_go.transform.position = anchor;
-		// 全 17 类统一贴地表旋转：矩形 quad 以云底 p.y=0 为原点，绕云底锚点旋转，
-		// 云体沿行星径向竖直、与球面曲率贴合（near/far 同口径，不再只给某几类转）
-		_go.transform.rotation = Quaternion.Euler(0f, 0f, GroundTiltDeg(s));
+		// 贴弧统一由 shader 内 p.y += 0.5*uCurve*p.x² 与 qYMin 下扩承担；
+		// 再叠加 quad 绕中心旋转会让边缘产生两倍弧高，一侧悬空一侧埋地（贴地错位）
+		_go.transform.rotation = Quaternion.identity;
 		_go.transform.localScale = Vector3.one;
 		SetVisible(true);
 	}

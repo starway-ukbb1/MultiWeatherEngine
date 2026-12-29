@@ -84,6 +84,7 @@ public class StormRenderer : MonoBehaviour
 	internal StormBillboard billboard;
 	internal StormVortexCloud vortexCloud;
 	internal StormDownburstCloud downburstCloud;
+	internal StormGroundShade groundShade;
 	private float cutBlend; // 0=全侧面 → 1=全剖面（设置页互斥切换，阻尼过渡不突兀）
 	// 性能：仅跳过投影 <8px 的亚像素云盘（视觉不可辨）；风暴数量不设上限，
 	// 由各风暴自身的屏外剔除 + 矩形 quad 填充率优化承担（风暴数量无限制）
@@ -212,6 +213,7 @@ public class StormRenderer : MonoBehaviour
 			if (StormBillboard.Available) billboard = gameObject.AddComponent<StormBillboard>();
 			if (StormVortexCloud.Available) vortexCloud = gameObject.AddComponent<StormVortexCloud>();
 			if (StormDownburstCloud.Available) downburstCloud = gameObject.AddComponent<StormDownburstCloud>();
+			if (StormGroundShade.Available) groundShade = gameObject.AddComponent<StormGroundShade>();
 		}
 	}
 
@@ -643,6 +645,10 @@ public class StormRenderer : MonoBehaviour
 		if (downburstCloud != null)
 		{
 			downburstCloud.SetVisible(v);
+		}
+		if (groundShade != null)
+		{
+			groundShade.SetVisible(v);
 		}
 	}
 
@@ -1154,6 +1160,10 @@ public class StormRenderer : MonoBehaviour
 			// 体积下击暴流由自身 uDecay 独立退场，避免宿主 DissolveFade 骤降截断视觉
 			float dbAlpha = spawnAnimT * S.MergeFade();
 			downburstCloud.FrameUpdate(S, anchor, alignOrigin, farAbs, farAbsS, layer, dbAlpha, dbAlpha);
+		}
+		if (groundShade != null)
+		{
+			groundShade.FrameUpdate(S, anchor, alignOrigin, farAbs, farAbsS, layer, spawnAnimT);
 		}
 
 		// 置顶机制（材质 ZTest/queue/sorting，恒开）不再每帧重设：这些值在
