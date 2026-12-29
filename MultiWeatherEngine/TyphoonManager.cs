@@ -77,7 +77,6 @@ public class TyphoonManager : MonoBehaviour
 	// 下击暴流诊断（顶掉龙卷调试显示）：dro=玩家相对下暴中心距离/Rmax、spd=出流速度。
 	public double diagDro;
 	public double diagDspd;
-	private float lastDLog = -99f;   // 下暴诊断日志节流
 
 	private void Awake()
 	{
@@ -1725,13 +1724,6 @@ public class TyphoonManager : MonoBehaviour
 			// dro 缓慢增长=风暴漂移（5-7 m/s）正常现象。
 			diagDro = Math.Abs(pS) / Math.Max(nearest.Rmax * 0.9, 300.0);
 			diagDspd = nearest.DownburstSpeedAt(pS, pH, playerLocation.position);
-			// 下暴诊断文件日志（Player.log），每 2 秒一条防刷屏：
-			// str=强度 dro=距离比(0.4-1.6 起效) spd=出流速度 u/w=风分量。
-			if (nearest.downburstStrength > 0.05 && Time.unscaledTime - lastDLog > 2f)
-			{
-				lastDLog = Time.unscaledTime;
-				Debug.Log("[Typhoon] 下暴诊断 类型=" + diagType + " str=" + diagStrD.ToString("0.00") + " dro=" + diagDro.ToString("0.00") + " spd=" + diagDspd.ToString("0") + "m/s u=" + diagU.ToString("0") + " w=" + diagW.ToString("0") + " h=" + diagHkm.ToString("0.00") + "km");
-			}
 		}
 		_ = nearest;
 	}

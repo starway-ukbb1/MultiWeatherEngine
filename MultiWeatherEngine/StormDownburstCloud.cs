@@ -7,11 +7,11 @@ using UnityEngine.Rendering;
 namespace MultiWeatherEngine;
 
 // 下击暴流 3D 体积化（DownburstVolume.shader，涡环 + 重力流）。
-// 时间口径：全链路走游戏时间（GameDt），与逻辑层寿命一致，对齐 JAWS 实测
-// （微 ~13 min / 宏 ~18 min：下降触地 ~3.5 min，增强维持 ~7–11 min，消散 ~2 min）。
-// 契约：单一单调前进量 uGrow（单位 H，恒速 0.0045 游戏秒⁻¹，永不倒放）；
-// 柱锋 yFront=uH*(1-1.06*uGrow) 在 uGrow≈0.943 触地，出流外缘同速外推；
-// 微下击暴流 uGrow 终值 1.45（≈6km 直径），宏下击暴流 1.81（≈8.4km 直径）；
+// 时间口径：全链路走游戏时间（GameDt），与逻辑层寿命一致，对齐 JAWS / FAA AIM
+// （下沉 ~15 m/s，微 ~12 min / 宏 ~16 min：下降触地 ~1.5 min，出流增强维持 ~8–12 min，消散 2 min）。
+// 契约：单一单调前进量 uGrow（单位 H，恒速 0.009 游戏秒⁻¹，永不倒放；初值 0.20 让
+// 召唤瞬间即有可见下冲柱）；柱锋 yFront=uH*(1-1.06*uGrow) 在 uGrow≈0.943 触地，
+// 出流外缘同速外推；微下击暴流 uGrow 终值 1.45（≈6km 直径），宏 1.81（≈8.4km 直径）；
 // uDecay 独立驱动自上而下退 + 余尘由内向外扫空。
 // bundle 缺失时 Available=false → StormRenderer 回退 2D 下击暴流。
 public class StormDownburstCloud : MonoBehaviour
@@ -130,16 +130,16 @@ public class StormDownburstCloud : MonoBehaviour
 				bool macro = (fx.seed % 3.0) < 1.0;
 				st = new State
 				{
-					grow = 0f, hold = 0f, decay = 0f,
+					grow = 0.20f, hold = 0f, decay = 0f,
 					growEnd = macro ? 1.81f : 1.45f,
-					holdEnd = macro ? 580f : 340f
+					holdEnd = macro ? 750f : 500f
 				};
 				_states[fx] = st;
 			}
-			// uGrow 单调恒速 0.0045 游戏秒⁻¹（永不倒放，与 fx.strength 衰减解耦）
+			// uGrow 单调恒速 0.009 游戏秒⁻¹（≈15 m/s 下沉，永不倒放，与 fx.strength 衰减解耦）
 			if (st.grow < st.growEnd)
 			{
-				st.grow = Mathf.Min(st.growEnd, st.grow + dt * 0.0045f);
+				st.grow = Mathf.Min(st.growEnd, st.grow + dt * 0.009f);
 			}
 			else if (st.decay < 1f)
 			{

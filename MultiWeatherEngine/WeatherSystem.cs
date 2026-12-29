@@ -650,6 +650,7 @@ public class WeatherSystem
 		public double mergeInitSOff;      // 启动时切向偏移（Rmax）
 		public double mergeSign;          // 螺旋绕行方向
 		public double widthBoost;         // 合并后柱体加宽量（0→0.6，对应风场宽度骤增）
+		public double driftClock;         // 相对母体游走时钟（钳制步长，时间加速下不瞬移）
 	}
 	public List<FxInst> tornadoes = new List<FxInst>();
 	public List<FxInst> downbursts = new List<FxInst>();
@@ -1256,6 +1257,9 @@ public class WeatherSystem
 			// 多涡/卫星、阵风锋→gustnado、沙尘暴→陆龙卷）。
 			fx.variant = DeriveTornadoVariant(fx);
 			RandomPosAvoid(fx, 0.50, true);     // 随机合适位置 + 防重叠（母体内 ±0.50 CloudR）
+			// 出生点即落在真实活动范围内，避免形成动画阶段从远偏移位置弹射到游走目标
+			double initLim = Math.Min(0.65 * Rmax, 800.0) / Math.Max(Rmax, 1.0);
+			fx.sOff = Math.Max(-initLim, Math.Min(initLim, fx.sOff));
 			tornadoes.Add(fx);
 			tornadoStrength = fx.strength;      // 兼容同步
 			dissolvingTornado = false;
@@ -2381,16 +2385,20 @@ public class WeatherSystem
 					// 对地平移几乎全由母风暴承担（2.5–7.3 m/s 游戏 ≈ 8–24 m/s 现实），
 					// 相对母体仅 1.5–4.5 m/s 游戏（≈5–15 m/s 现实，遮挡脱钩尺度），
 					// 幅度钳在物理米上限内，不再随宿主 Rmax 放大到公里级。
+					// 相对位移走钳制步长：母风暴整体随 effDt 快进，龙卷相对母体
+					// 的游走与收敛不随加速瞬移（形成动画阶段尤其明显）。
+					double sDt = Math.Min(effDt, 0.10);
+					fx.driftClock += sDt;
 					double limM = Math.Min(0.65 * Rmax, 800.0);
 					double amp1 = Math.Min(0.22 * Rmax, 180.0);
 					double amp2 = Math.Min(0.08 * Rmax, 60.0);
-					double driftM = Math.Sign(fx.vOff) * Math.Min(1.2, Math.Abs(fx.vOff) / 0.01 * 1.2) * age;
-					double targetM = amp1 * Math.Sin(age * 0.014 + fx.seed * 6.2831853)
-					               + amp2 * Math.Sin(age * 0.030 + fx.seed * 11.0)
+					double driftM = Math.Sign(fx.vOff) * Math.Min(1.2, Math.Abs(fx.vOff) / 0.01 * 1.2) * fx.driftClock;
+					double targetM = amp1 * Math.Sin(fx.driftClock * 0.014 + fx.seed * 6.2831853)
+					               + amp2 * Math.Sin(fx.driftClock * 0.030 + fx.seed * 11.0)
 					               + driftM;
 					targetM = Math.Max(-limM, Math.Min(limM, targetM));
 					double target = targetM / Math.Max(Rmax, 1.0);
-					fx.sOff += (target - fx.sOff) * Math.Min(1.0, effDt * 0.15);
+					fx.sOff += (target - fx.sOff) * Math.Min(1.0, sDt * 1.5);
 					if (fx.dissolving || !fx.manual)
 					{
 						// 消散 2.5s→8s：与 10s 形成动画节奏对称，rope-out 缓慢回缩
@@ -2894,7 +2902,9 @@ public class WeatherSystem
 		{
 			k *= 1.0 + 2.0 * Clamp01((pw - TornadoEf5Wind) / 37.0);
 		}
-		return k;
+		// 楔形 × EF5 叠乘曾把尺度倍率推到 8.4，漏斗顶半径超过云底高度数倍导致包围盒截断；
+		// 钳到 4.0（楔形顶半径 ≈1.7km，对应 El Reno 级超巨型）。
+		return Math.Min(k, 4.0);
 	}
 
 	// 龙卷核半径（实例口径，米）= 尺度基准（钳 4km）× 0.038 × 尺度倍率，下限 30m。

@@ -17,7 +17,7 @@ public class StormVortexCloud : MonoBehaviour
 	// 矩形 quad，局部 y=0 即地面点：x∈[-0.50,0.50]，y∈[-0.10, uH*1.36+0.12]，
 	// GameObject 锚点放在地面并绕地面点贴地旋转 → 涡柱底严格贴地，顶部融入云底。
 	private const float QuadHalfX = 0.50f;
-	private const float QuadYMin = -0.10f;
+	private const float QuadYMin = -0.20f;
 	private const int MaxSlots = 8;
 	private static Material _mat;
 	public static bool Available => StormShaderCloud.VortexShader != null;
@@ -164,8 +164,12 @@ public class StormVortexCloud : MonoBehaviour
 			double rTop = torRef * 0.109 * sizeK * ropeMul * mergeW;
 			double rBot = torRef * 0.024 * sizeK * ropeMul * mergeW;
 			// 归一化到 hCol（quad 半宽 = hCol × QuadHalfQ）
-			float uRTop = (float)(rTop / hCol);
-			float uRBot = (float)(rBot / hCol);
+			// 极端楔形/EF5 顶半径不得超过可见云底高度的 1.4 倍，否则漏斗宽于云高、
+			// 包围盒与采样步长都会失控；顶/底等比收敛保持漏斗锥度
+			float rawRTop = (float)(rTop / hCol);
+			float capK = rawRTop > 1.40f ? (1.40f / rawRTop) : 1f;
+			float uRTop = rawRTop * capK;
+			float uRBot = (float)(rBot / hCol) * capK;
 
 			wallCol = new Color(0.86f, 0.89f, 0.97f, 1f);
 			coreCol = new Color(0.96f, 0.98f, 1f, 1f);
@@ -207,13 +211,13 @@ public class StormVortexCloud : MonoBehaviour
 			// 动态 X 半宽：原固定 0.50 在楔形(sizeK=2.8)、EF5 超巨型、卫星子涡时把左右边缘硬切。
 			// 覆盖漏斗顶(+尘裙 1.65×)、墙云 span、以及子涡轨道 + 子涡半径
 			float quadHalfX = Mathf.Clamp(Mathf.Max(
-				uRTop * 1.9f + 0.16f,
-				0.16f + 0.10f,
-				subR + uRTop * subW + 0.12f), 0.55f, 1.60f);
+				uRTop * 1.9f + 0.22f,
+				0.26f,
+				subR + uRTop * subW + 0.16f), 0.55f, 3.20f);
 			mpb.SetFloat(PQuadX, quadHalfX);
 			mpb.SetFloat(PQuadYMin, QuadYMin);
 			mpb.SetFloat(PQuadYMax, uH * 1.36f + 0.12f);
-			mpb.SetFloat(PZBox, 0.20f);
+			mpb.SetFloat(PZBox, Mathf.Max(0.20f, uRTop * 1.5f));
 			mpb.SetFloat(PSteps, 64f);
 			mpb.SetFloat(PSeed, (float)(fx.seed * 17.0) % 100f);
 			// 消散末段（strength<0.35）整体渐隐，避免实例移除时突然消失

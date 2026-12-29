@@ -62,14 +62,14 @@ Shader "MWE/DownburstVolume"
             float db_fbm(float3 p){ return db_gnoise(p)*0.65 + db_gnoise(p*2.0)*0.35 + 0.5; }
 
             // 粗壮单柱 + 圆钝下冲前锋 + 触地连续楔形冲击出流（Ivan 1986 涡环）
-            // 时间契约（C# 接入需对齐）：单一单调前进量 uGrow（单位 H，恒速 0.0045 游戏秒⁻¹，永不倒放）
+            // 时间契约（C# 接入需对齐）：单一单调前进量 uGrow（单位 H，恒速 0.009 游戏秒⁻¹，永不倒放）
             // 柱锋 yFront=uH*(1-1.06*uGrow) 在 uGrow≈0.943 触地(t≈1.27s)；出流外缘同速 1.06uH/uGrow 外推
             // 两档尺度只决定 uGrow 终值（出流范围）；柱身 uR 不锁死，由风暴强度映射
             //   H/D 0.75–7.5 → uR ≈ 0.067–0.67（典型 0.20–0.40；预览默认 0.34）
             //   uR 直接决定下冲柱入口直径 D=2*uR*uH，不影响柱锋/出流同速契约
             //   微下击暴流 uGrow 终值 1.45 → outR≈1.00H（≈6 km 直径）
             //   宏下击暴流 uGrow 终值 1.81 → outR≈1.40H（≈8.4 km 直径）
-            // 到达终值后微维持 340 游戏秒 / 宏 580 游戏秒，期间 uTime 注入流动继续翻卷
+            // 到达终值后微维持 500 游戏秒 / 宏 750 游戏秒，期间 uTime 注入流动继续翻卷
             // uSpread 只控出流浓度/厚度不控速度；uDecay 独立驱动：柱身自上而下退、余尘由内向外扫空
             float db_density(float3 p, out float n, out float dustW){
                 n = 0.5; dustW = 0.0;
