@@ -1,8 +1,10 @@
 # MultiWeatherEngine v2.5
 
-Spaceflight Simulator 1.7 · Windows · 作者 starway
+Spaceflight Simulator 1.6 / 1.7 · Windows · 作者 starway
 
 [下载安装包](https://github.com/starway-ukbb1/MultiWeatherEngine/releases/download/v2.5/MultiWeatherEngine_v2.5_release.zip) · [发布记录](https://github.com/starway-ukbb1/MultiWeatherEngine/releases) · [使用与构建说明](Engine/README.md)
+
+兼容性说明：1.7 已进行实机测试。1.6 按相同代码结构声明兼容，尚未进行独立实机验证。
 
 MultiWeatherEngine 模拟沿行星表面移动的天气系统。云层、风场与降水跟随当地天气变化，风会作用于当前火箭和物理模拟中的其他火箭。天气随游戏存档保存。
 

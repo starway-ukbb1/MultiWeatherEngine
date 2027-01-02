@@ -57,7 +57,7 @@ F7 展开「设置」可同时查看火箭所在位置的水平能见度与同�
 - 能见度为火箭或观测点当地的水平估算值。按降水强度、雾、沙尘、云内、冰雹、吹雪和龙卷近核遮蔽叠加。地面上有高云或大风本身不会造成白茫。近景按横向距离衰减对比，中景按不同位置的降水和风向画雨幕。画面使用二维近似，数字不表示物体必定在某个距离突然消失。
 - 水雨校准参考[降雨率与能见度表](https://www.jpier.org/ac_api/download.php?id=23031505#page=3)。吹雪量级参考[美国国家气象局暴风雪说明](https://forecast.weather.gov/glossary.php?word=BLIZZARD)。这些是模拟参数，不能代替实际预报或灾害分级。Hypercane 的极端降水和非地球大气光学参数均属游戏外推。
 
-适用于 Windows 版 Spaceflight Simulator 1.7。发布版只需要一个 `MultiWeatherEngine.dll`，云图内嵌，风雨和雷声在本机合成。模组使用游戏自带的 ModLoader 和 0Harmony，无须额外安装加载器。
+适用于 Windows 版 Spaceflight Simulator 1.6 / 1.7。1.7 已实机测试，1.6 按相同代码结构声明兼容，尚未独立实测。发布版只需要一个 `MultiWeatherEngine.dll`，云图内嵌，风雨和雷声在本机合成。模组使用游戏自带的 ModLoader 和 0Harmony，无须额外安装加载器。
 
 ## 安装与试用
 
@@ -207,7 +207,7 @@ F7 展开「设置」可同时查看火箭所在位置的水平能见度与同�
 
 ## 从源码构建
 
-需要 .NET SDK 和本机 SFS 1.7 的 `Spaceflight Simulator_Data/Managed` 目录。在项目根目录运行下列 PowerShell 命令。可追加 `-Game '游戏目录的完整路径'` 指定其他安装位置。
+需要 .NET SDK 和本机 SFS 1.6 或 1.7 的 `Spaceflight Simulator_Data/Managed` 目录。在项目根目录运行下列 PowerShell 命令。可追加 `-Game '游戏目录的完整路径'` 指定其他安装位置。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1
